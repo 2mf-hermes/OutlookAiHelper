@@ -18,9 +18,9 @@ Windows 桌面小工具（WPF、.NET Framework 4.x、單一執行檔）。它用
 
 ## 隱私邊界
 
-1. Outlook 端只呼叫取得到屬性與列表資料夾的 COM API；唯讀原則見 `DESIGN.md` 6.2。
+1. Outlook 端只呼叫取得到屬性與列表資料夾的 COM API，不移動、刪除、標記或寄送郵件。
 2. AI 為明示開啟，逐封送出的設計；金鑰放在使用者設定檔，不進版控。
-3. 更新功能只對 GitHub 發出 GET（見 `DESIGN.md` 6.3），不捎帶任何本機資料。
+3. 更新功能只對 GitHub 發出 GET，不捎帶任何本機資料。
 4. `.gitignore` 排除 `dist/`、`obj/`、log、`settings.json` / `todos.json` / `overrides.json`、金鑰與憑證。
 
 ## 建置
@@ -34,7 +34,6 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 輸出：
 
 - `dist\OutlookAiHelper.exe`：應用程式
-- `dist\OutlookAiHelper.Tests.exe`：測試主機，`build.ps1` 會直接執行，失敗時中止建置
 
 ## 版本與發布
 
@@ -57,11 +56,9 @@ powershell -NoProfile -ExecutionPolicy Bypass -File build.ps1
 ## 檔案結構
 
 ```text
-build.ps1                    建置 + 測試（含版本戳記）
+build.ps1                    建置應用程式並寫入版本資訊
 release.ps1                  發布：標籤 + GitHub Release 產物
 VERSION                      版本單一來源
-DESIGN.md                    規格與設計決策
-DESIGN_NOTES.md              視覺走向筆記
 assets/app-icon.png          圖示來源
 tools/make_icon.py           產生 src/OutlookAiHelper/app.ico
 src/OutlookAiHelper/
@@ -71,29 +68,7 @@ src/OutlookAiHelper/
   Adapters/                  Outlook COM、Storage(JSON)、Ai(HTTP)、Update(GitHub)、Logging
   UI/                        MainWindow、UiKit、Theme、UpdateSheet
   Localization/Strings.cs    繁中／簡中／英文
-tests/                       建置後執行、無框架的測試
-selftest/                    右側面板 harness（見下）
 ```
-
-## 測試
-
-```powershell
-dist\OutlookAiHelper.Tests.exe
-```
-
-涵蓋分類規則、待辦儲存、設定隱私與摧毀隔離、掃描範圍（排除刪除的郵件）、自訂天數、待辦編輯器與附件、重複規則、更新版本比較與安全策略，以及 Release 解析。目前 256 項全部通過。
-
-## 面板自測（selftest）
-
-面板在點選前是收合的，合成點擊需要視窗在前，無人桌面給不了。所以 `selftest/` 改成在行程內開同一個視窗、直接呼叫視窗自己的選取處理常式（`ShowTodoDetail`、`OnMailSelectedDetail`、`OnRelatedMailClick`），再把畫面上真正看得見的文字讀回來。
-
-先跑 `build.ps1` 產生 `dist\OutlookAiHelper.exe`，再執行：
-
-```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File selftest\run_panel.ps1
-```
-
-腳本會跑七種狀態、共 96 條斷言，外加清單的四條（合計 100 條），印出「N/M 條斷言在畫面上」與 exit code，並把 `panel-out.txt` 和 `panel-out-*.png` 留在 `selftest\`（都在 `.gitignore` 內）。
 
 ## 授權
 

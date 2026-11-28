@@ -1,7 +1,12 @@
+param(
+  [string]$TestsPath = ''
+)
+
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $src = Join-Path $root 'src\OutlookAiHelper'
-$tests = Join-Path $root 'tests'
+$testsProvided = -not [string]::IsNullOrWhiteSpace($TestsPath)
+$tests = if ($testsProvided) { $TestsPath } else { Join-Path $root 'tests' }
 $out = Join-Path $root 'dist'
 New-Item -ItemType Directory -Force -Path $out | Out-Null
 
@@ -16,7 +21,8 @@ if ($version -notmatch '^[0-9]+\.[0-9]+\.[0-9]+$') {
   throw "VERSION must look like 1.0.1 (found '$version')"
 }
 
-$objDir = Join-Path $src 'obj'
+$objDir = Join-Path $out '.build'
+try {
 New-Item -ItemType Directory -Force -Path $objDir | Out-Null
 $assemblyInfo = Join-Path $objDir 'AssemblyInfo.g.cs'
 Set-Content -Path $assemblyInfo -Encoding UTF8 -Value @(
@@ -50,7 +56,7 @@ foreach ($p in ($wpf + $sys + @($csc))) {
   if (-not (Test-Path $p)) { throw "Missing build reference: $p" }
 }
 
-$appSources = Get-ChildItem -Path $src -Filter *.cs -Recurse | Select-Object -ExpandProperty FullName
+$appSources = @(Get-ChildItem -Path $src -Filter *.cs -Recurse | Select-Object -ExpandProperty FullName) + @($assemblyInfo)
 $refs = @()
 foreach ($r in ($wpf + $sys)) { $refs += "/r:`"$r`"" }
 
@@ -69,20 +75,36 @@ Write-Host "Building app -> $appExe"
   $appSources
 if ($LASTEXITCODE -ne 0) { throw "App build failed" }
 
-$testExe = Join-Path $out 'OutlookAiHelper.Tests.exe'
-$testSources = @($appSources) + (Get-ChildItem -Path $tests -Filter *.cs -Recurse | Select-Object -ExpandProperty FullName)
-# Exclude Program.cs entry from test host to avoid duplicate Main
-$testSources = $testSources | Where-Object { $_ -notmatch '\\Program\.cs$' }
+$testRunner = Join-Path $tests 'TestRunner.cs'
+if ($testsProvided -and -not (Test-Path -LiteralPath $testRunner)) {
+  throw "TestsPath does not contain TestRunner.cs: $tests"
+}
 
-Write-Host "Building tests -> $testExe"
-& $csc /nologo /target:exe /platform:anycpu /optimize+ `
-  /out:"$testExe" `
-  $refs `
-  $testSources
-if ($LASTEXITCODE -ne 0) { throw "Test build failed" }
+if (Test-Path -LiteralPath $testRunner) {
+  $testOut = Join-Path $tests '.out'
+  New-Item -ItemType Directory -Force -Path $testOut | Out-Null
+  $testExe = Join-Path $testOut 'OutlookAiHelper.Tests.exe'
+  $testSources = @($appSources) + @(Get-ChildItem -Path $tests -Filter *.cs -Recurse | Select-Object -ExpandProperty FullName)
+  # Exclude Program.cs entry from test host to avoid duplicate Main.
+  $testSources = $testSources | Where-Object { $_ -notmatch '\\Program\.cs$' }
 
-Write-Host "Running tests"
-& $testExe
-if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+  Write-Host "Building tests -> $testExe"
+  & $csc /nologo /target:exe /platform:anycpu /optimize+ `
+    /out:"$testExe" `
+    $refs `
+    $testSources
+  if ($LASTEXITCODE -ne 0) { throw "Test build failed" }
+
+  Write-Host "Running tests"
+  & $testExe
+  if ($LASTEXITCODE -ne 0) { throw "Tests failed" }
+} else {
+  Write-Host 'No external test suite supplied; app build only.'
+}
 
 Write-Host "Build OK: $appExe"
+} finally {
+  if (Test-Path -LiteralPath $objDir) {
+    Remove-Item -LiteralPath $objDir -Recurse -Force
+  }
+}

@@ -8,6 +8,7 @@
 param(
     [Parameter(Mandatory = $true)][string]$Repo,
     [string]$Notes = '',
+    [string]$TestsPath = '',
     [switch]$DryRun
 )
 
@@ -57,7 +58,11 @@ if ($DryRun) {
 }
 
 # --- Build --------------------------------------------------------------------
-& powershell -NoProfile -ExecutionPolicy Bypass -File (Join-Path $root 'build.ps1')
+$buildArgs = @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', (Join-Path $root 'build.ps1'))
+if (-not [string]::IsNullOrWhiteSpace($TestsPath)) {
+    $buildArgs += @('-TestsPath', $TestsPath)
+}
+& powershell @buildArgs
 if ($LASTEXITCODE -ne 0) { throw 'build.ps1 failed' }
 Copy-Item $artifact $upload -Force
 
