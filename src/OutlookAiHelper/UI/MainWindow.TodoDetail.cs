@@ -21,7 +21,7 @@ namespace OutlookAiHelper.UI
     /// MainWindow.cs stays readable.
     ///
     /// When the source mail is still inside the current scan we reuse the existing mail
-    /// detail (from/time/folder, classification reasons, actions). When it is not - the
+    /// detail (from/time/folder, actions). When it is not - the
     /// scan window moved on, or the mail was deleted - we still show everything the
     /// follow-up itself recorded, so the panel is never a dead end.
     /// </summary>
@@ -90,7 +90,7 @@ namespace OutlookAiHelper.UI
             _detailHost.Visibility = Visibility.Visible;
             UpdatePanelWidths();
 
-            if (_reclassifyButton == null)
+            if (_addTodoButton == null)
             {
                 return;
             }
@@ -98,7 +98,6 @@ namespace OutlookAiHelper.UI
             // Only the actions that need a scanned mail are switched off; the follow-up card's own
             // action still opens the original off the stored entry id. The mail card stays down, so
             // its open action leaves the page with it.
-            _reclassifyButton.IsEnabled = false;
             _addTodoButton.IsEnabled = false;
             if (_aiAction != null)
             {
@@ -109,17 +108,6 @@ namespace OutlookAiHelper.UI
 
             ClearMailFacts();
             FillTodoFacts(item);
-            SetReasonBlockVisible(true);
-
-            _reasonPanel.Children.Clear();
-            _reasonPanel.Children.Add(new TextBlock
-            {
-                Text = Strings.T("todo.detail.mailMissing"),
-                FontSize = UiKit.TypeSubhead,
-                Foreground = Theme.MutedBrush,
-                TextWrapping = TextWrapping.Wrap,
-                Margin = new Thickness(16, 8, 16, 10)
-            });
         }
 
         private ScanResultItem FindScannedMail(string entryId)
@@ -284,7 +272,6 @@ namespace OutlookAiHelper.UI
             return MailOrdering.SortMails(related, CurrentMailSort());
         }
 
-        /// <summary>One related mail: subject, sender and time, with its quadrant at the end.</summary>
         private FrameworkElement BuildRelatedMailRow(ScanResultItem mail)
         {
             var titles = new StackPanel();
@@ -307,14 +294,7 @@ namespace OutlookAiHelper.UI
             var grid = (System.Windows.Controls.Grid)UiKit.ListRow(
                 null,
                 titles,
-                new TextBlock
-                {
-                    Text = Strings.QuadrantName(mail.Classification.Quadrant),
-                    FontSize = UiKit.TypeCaption,
-                    FontWeight = FontWeights.Medium,
-                    Foreground = Theme.SecondaryBrush,
-                    VerticalAlignment = VerticalAlignment.Center
-                });
+                null);
             grid.Tag = mail;
             grid.Cursor = Cursors.Hand;
             grid.Background = Brushes.Transparent;

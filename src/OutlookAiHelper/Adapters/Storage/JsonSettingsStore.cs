@@ -24,13 +24,7 @@ namespace OutlookAiHelper.Adapters.Storage
         public string FolderPath { get; set; }
 
         [DataMember(Order = 5)]
-        public List<string> VipAddresses { get; set; }
-
-        [DataMember(Order = 6)]
-        public List<string> UrgentKeywords { get; set; }
-
-        [DataMember(Order = 7)]
-        public List<string> ImportantKeywords { get; set; }
+        public string Appearance { get; set; }
 
         [DataMember(Order = 8)]
         public bool AiEnabled { get; set; }
@@ -170,13 +164,7 @@ namespace OutlookAiHelper.Adapters.Storage
                         Language = string.IsNullOrEmpty(doc.Language) ? "zh-TW" : doc.Language,
                         ScanDays = doc.ScanDays <= 0 ? 30 : doc.ScanDays,
                         FolderPath = string.IsNullOrEmpty(doc.FolderPath) ? "Inbox" : doc.FolderPath,
-                        VipAddresses = doc.VipAddresses ?? new List<string>(),
-                        UrgentKeywords = doc.UrgentKeywords != null && doc.UrgentKeywords.Count > 0
-                            ? doc.UrgentKeywords
-                            : Core.Classification.RuleOptions.DefaultUrgentKeywords(),
-                        ImportantKeywords = doc.ImportantKeywords != null && doc.ImportantKeywords.Count > 0
-                            ? doc.ImportantKeywords
-                            : Core.Classification.RuleOptions.DefaultImportantKeywords(),
+                        Appearance = doc.Appearance == "Dark" || doc.Appearance == "Light" ? doc.Appearance : "System",
                         AiEnabled = doc.AiEnabled,
                         AiBaseUrl = doc.AiBaseUrl ?? string.Empty,
                         AiModel = doc.AiModel ?? string.Empty,
@@ -214,9 +202,7 @@ namespace OutlookAiHelper.Adapters.Storage
                 Language = settings.Language,
                 ScanDays = settings.ScanDays,
                 FolderPath = settings.FolderPath,
-                VipAddresses = settings.VipAddresses ?? new List<string>(),
-                UrgentKeywords = settings.UrgentKeywords ?? new List<string>(),
-                ImportantKeywords = settings.ImportantKeywords ?? new List<string>(),
+                Appearance = settings.Appearance,
                 AiEnabled = settings.AiEnabled,
                 AiBaseUrl = settings.AiBaseUrl ?? string.Empty,
                 AiModel = settings.AiModel ?? string.Empty,

@@ -34,8 +34,6 @@ namespace OutlookAiHelper.Adapters.Storage
         [DataMember(Order = 4)]
         public string SourceEntryId { get; set; }
 
-        [DataMember(Order = 5)]
-        public string QuadrantHint { get; set; }
 
         [DataMember(Order = 6)]
         public string Status { get; set; }
@@ -188,7 +186,6 @@ namespace OutlookAiHelper.Adapters.Storage
                 Title = record.Title ?? string.Empty,
                 Note = record.Note ?? string.Empty,
                 SourceEntryId = record.SourceEntryId,
-                QuadrantHint = record.QuadrantHint,
                 Status = status,
                 CreatedOn = ParseDate(record.CreatedOn),
                 UpdatedOn = ParseDate(record.UpdatedOn),
@@ -213,7 +210,6 @@ namespace OutlookAiHelper.Adapters.Storage
                 Title = item.Title,
                 Note = item.Note,
                 SourceEntryId = item.SourceEntryId,
-                QuadrantHint = item.QuadrantHint,
                 Status = item.Status == TodoStatus.Done ? "Done" : "Open",
                 CreatedOn = item.CreatedOn.ToString("o"),
                 UpdatedOn = item.UpdatedOn.ToString("o"),

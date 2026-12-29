@@ -6,6 +6,7 @@ namespace OutlookAiHelper.Core.Models
     public sealed class MailSummary
     {
         public string EntryId { get; set; }
+        public string StoreId { get; set; }
         public string FolderPath { get; set; }
         public string Subject { get; set; }
         public string FromName { get; set; }

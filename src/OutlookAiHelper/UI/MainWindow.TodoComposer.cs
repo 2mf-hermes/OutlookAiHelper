@@ -39,8 +39,6 @@ namespace OutlookAiHelper.UI
 
         /// <summary>
         /// Opens the sheet for a new follow-up, with no mail attached when one is not given.
-        /// The quadrant is taken from the selected mail because a manual follow-up has no
-        /// classification of its own, and an empty quadrant leaves it in no box at all.
         /// </summary>
         private void OpenTodoComposer(string prefillTitle, MailSummary mail)
         {
@@ -54,11 +52,7 @@ namespace OutlookAiHelper.UI
 
             if (draft != null)
             {
-                var quadrant = _selected != null && _selected.Classification != null
-                    ? Strings.QuadrantName(_selected.Classification.Quadrant)
-                    : null;
-
-                ApplyTodoDraft(null, draft, quadrant);
+                ApplyTodoDraft(null, draft);
             }
         }
 
@@ -88,7 +82,7 @@ namespace OutlookAiHelper.UI
 
             if (draft != null)
             {
-                ApplyTodoDraft(item, draft, item.QuadrantHint);
+                ApplyTodoDraft(item, draft);
             }
         }
 
@@ -97,7 +91,7 @@ namespace OutlookAiHelper.UI
         /// sheet removed, then persists through the use case so the store stays the single
         /// place items are written.
         /// </summary>
-        private void ApplyTodoDraft(TodoItem editing, TodoDraft draft, string quadrantHint)
+        private void ApplyTodoDraft(TodoItem editing, TodoDraft draft)
         {
             if (draft == null)
             {
@@ -108,7 +102,7 @@ namespace OutlookAiHelper.UI
             {
                 if (editing == null)
                 {
-                    var item = _todos.AddDraft(draft, quadrantHint);
+                    var item = _todos.AddDraft(draft);
                     if (item == null)
                     {
                         _statusText.Text = Strings.T("todo.compose.failed");

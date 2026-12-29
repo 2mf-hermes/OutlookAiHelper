@@ -407,7 +407,6 @@ namespace OutlookAiHelper.UI
             _todoSortPicker.Items.Add(Strings.T("todo.sort.manual"));
             _todoSortPicker.Items.Add(Strings.T("todo.sort.waiting"));
             _todoSortPicker.Items.Add(Strings.T("todo.sort.due"));
-            _todoSortPicker.Items.Add(Strings.T("todo.sort.quadrant"));
             _todoSortPicker.Items.Add(Strings.T("todo.sort.updated"));
 
             // The stored order is what the page opens with. Read here rather than at the field,
@@ -456,8 +455,7 @@ namespace OutlookAiHelper.UI
                 case TodoSortMode.Manual: return 1;
                 case TodoSortMode.LongestWaiting: return 2;
                 case TodoSortMode.DueSoonest: return 3;
-                case TodoSortMode.Quadrant: return 4;
-                case TodoSortMode.RecentlyUpdated: return 5;
+                case TodoSortMode.RecentlyUpdated: return 4;
                 default: return 0;
             }
         }
@@ -469,8 +467,7 @@ namespace OutlookAiHelper.UI
                 case 1: return TodoSortMode.Manual;
                 case 2: return TodoSortMode.LongestWaiting;
                 case 3: return TodoSortMode.DueSoonest;
-                case 4: return TodoSortMode.Quadrant;
-                case 5: return TodoSortMode.RecentlyUpdated;
+                case 4: return TodoSortMode.RecentlyUpdated;
                 default: return TodoOrdering.DefaultMode;
             }
         }

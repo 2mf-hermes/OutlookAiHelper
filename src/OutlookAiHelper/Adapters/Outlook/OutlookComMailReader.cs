@@ -10,11 +10,10 @@ namespace OutlookAiHelper.Adapters.Outlook
 {
     /// <summary>
     /// Read-only Outlook COM reader. Call only from an STA thread (see ComSta).
-    /// Caps volume to avoid memory spikes on huge mailboxes.
+    /// Releases each COM mail item immediately after projection.
     /// </summary>
     public sealed class OutlookComMailReader : IMailReader
     {
-        private const int MaxItems = 2000;
 
         /// <summary>Outlook OlDefaultFolders.olFolderInbox.</summary>
         private const int OlFolderInbox = 6;
@@ -184,30 +183,27 @@ namespace OutlookAiHelper.Adapters.Outlook
                     + " excludedFolders=" + excludedFolderIds.Count + " (deleted items + junk e-mail)");
 
                 var mapped = 0;
-                foreach (var folder in folders)
+                var folderIndex = 0;
+                try
                 {
-                    if (isCancelled != null && isCancelled())
+                    while (folderIndex < folders.Count)
                     {
-                        break;
+                        if ((isCancelled != null && isCancelled())) break;
+                        var folder = folders[folderIndex++];
+                        try
+                        {
+                            ScanFolder(folder, cutoff, results, ref mapped, progress, isCancelled, excludedFolderIds);
+                        }
+                        catch (Exception ex)
+                        {
+                            FileLogger.Error("ScanFolder failed", ex);
+                        }
+                        finally { OutlookAvailability.Release(folder); }
                     }
-
-                    if (mapped >= MaxItems)
-                    {
-                        break;
-                    }
-
-                    try
-                    {
-                        ScanFolder(folder, cutoff, results, ref mapped, progress, isCancelled, excludedFolderIds);
-                    }
-                    catch (Exception ex)
-                    {
-                        FileLogger.Error("ScanFolder failed", ex);
-                    }
-                    finally
-                    {
-                        OutlookAvailability.Release(folder);
-                    }
+                }
+                finally
+                {
+                    while (folderIndex < folders.Count) OutlookAvailability.Release(folders[folderIndex++]);
                 }
 
                 FileLogger.Info("Scan done mapped=" + results.Count);
@@ -424,13 +420,13 @@ namespace OutlookAiHelper.Adapters.Outlook
             try
             {
                 items = Invoke(folder, "Items");
-                Invoke(items, "Sort", "[ReceivedTime]", true);
                 var filter = "@SQL=\"urn:schemas:httpmail:datereceived\" >= '" + cutoff.ToString("g") + "'";
                 restricted = Invoke(items, "Restrict", filter);
                 var list = restricted ?? items;
                 var count = ToInt(Invoke(list, "Count"));
+                var storeId = ToText(Invoke(folder,"StoreID"));
 
-                for (var i = 1; i <= count && mapped < MaxItems; i++)
+                for (var i = 1; i <= count; i++)
                 {
                     if (isCancelled != null && isCancelled())
                     {
@@ -444,6 +440,7 @@ namespace OutlookAiHelper.Adapters.Outlook
                         var summary = MapItem(item, folder);
                         if (summary != null)
                         {
+                            summary.StoreId = storeId;
                             results.Add(summary);
                             mapped++;
                         }
@@ -458,7 +455,7 @@ namespace OutlookAiHelper.Adapters.Outlook
 
                     if (progress != null && (i % 25 == 0))
                     {
-                        progress(results.Count, MaxItems);
+                        progress(results.Count, 0);
                     }
                 }
             }
@@ -886,6 +883,24 @@ namespace OutlookAiHelper.Adapters.Outlook
             }
 
             return value.Trim();
+        }
+
+        internal static string ReadOrDraft(MailSummary mail,string draft)
+        {
+            object app=null,ns=null,item=null,reply=null;
+            string reason;
+            try
+            {
+                if(!OutlookAvailability.TryGetRunningApplication(out app,out reason)) throw new InvalidOperationException();
+                ns=Invoke(app,"GetNamespace","MAPI");
+                item=string.IsNullOrEmpty(mail.StoreId)?Invoke(ns,"GetItemFromID",mail.EntryId):Invoke(ns,"GetItemFromID",mail.EntryId,mail.StoreId);
+                if(draft==null)return ToText(Invoke(item,"Body"));
+                reply=Invoke(item,"Reply");
+                reply.GetType().InvokeMember("Body",System.Reflection.BindingFlags.SetProperty,null,reply,new object[]{draft+"\r\n\r\n"+ToText(Invoke(reply,"Body"))});
+                Invoke(reply,"Display");
+                return string.Empty;
+            }
+            finally{OutlookAvailability.Release(reply);OutlookAvailability.Release(item);OutlookAvailability.Release(ns);OutlookAvailability.Release(app);}
         }
 
         private static object Invoke(object target, string name, params object[] args)

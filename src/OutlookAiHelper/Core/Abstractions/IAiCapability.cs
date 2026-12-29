@@ -6,8 +6,8 @@ namespace OutlookAiHelper.Core.Abstractions
     {
         public string Subject { get; set; }
         public string FromName { get; set; }
-        public string Quadrant { get; set; }
-        public IList<string> Reasons { get; set; }
+        public string Body { get; set; }
+        public System.Threading.CancellationToken Cancellation { get; set; }
         public string Instruction { get; set; }
     }
 

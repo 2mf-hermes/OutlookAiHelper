@@ -143,11 +143,6 @@ namespace OutlookAiHelper.UI
         /// selection by the renderer, and the whole card leaves the page when there is no reason
         /// to show.
         /// </summary>
-        private StackPanel BuildReasonBlock()
-        {
-            _reasonPanel = UiKit.ListRows();
-            return DetailBlock(Strings.T("reason.title"), _reasonPanel);
-        }
 
         /// <summary>
         /// What can be done with what the panel is showing, in one card, so the buttons stop
@@ -156,7 +151,6 @@ namespace OutlookAiHelper.UI
         private StackPanel BuildActionBlock()
         {
             var buttons = new StackPanel { Margin = new Thickness(16, 4, 16, 14) };
-            buttons.Children.Add(_reclassifyButton);
             buttons.Children.Add(_addTodoButton);
             buttons.Children.Add(_aiAction);
             return DetailBlock(Strings.T("detail.section.actions"), buttons);
@@ -238,11 +232,7 @@ namespace OutlookAiHelper.UI
             yield return DetailFact(Strings.T("detail.from"), DetailValue(mail.FromName));
             yield return DetailFact(Strings.T("detail.time"), DetailValue(mail.ReceivedOn.ToString("yyyy-MM-dd HH:mm")));
             yield return DetailFact(Strings.T("detail.folder"), DetailValue(mail.FolderPath));
-            yield return DetailFact(
-                Strings.T("todo.detail.quadrant"),
-                DetailValue(
-                    Strings.QuadrantName(item.Classification.Quadrant),
-                    Theme.QuadrantBrush(item.Classification.Quadrant)));
+            if (!string.IsNullOrEmpty(mail.Preview)) yield return DetailFact(Strings.T("detail.preview"), DetailValue(mail.Preview));
             yield return DetailFact(Strings.T("detail.state"), MailStateRow(item));
         }
 
@@ -314,10 +304,6 @@ namespace OutlookAiHelper.UI
                     Strings.T(done ? "todo.filter.done" : "todo.filter.open"),
                     done ? Theme.MutedBrush : Theme.AccentBrush));
 
-            if (!string.IsNullOrEmpty(item.QuadrantHint))
-            {
-                yield return DetailFact(Strings.T("todo.detail.quadrant"), DetailValue(item.QuadrantHint));
-            }
 
             // v1.7.0: these three used to be written by the composer but were never
             // shown anywhere, so a user had to open the sheet to learn what had been
@@ -358,15 +344,5 @@ namespace OutlookAiHelper.UI
             }
         }
 
-        // ------------------------------------------------------------------ the reason card
-
-        /// <summary>Shows or hides the reason card; an empty card reads as a bug, so it leaves the page.</summary>
-        private void SetReasonBlockVisible(bool visible)
-        {
-            if (_reasonBlock != null)
-            {
-                _reasonBlock.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
-            }
-        }
     }
 }

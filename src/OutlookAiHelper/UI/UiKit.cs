@@ -1313,26 +1313,5 @@ namespace OutlookAiHelper.UI
             };
         }
 
-        public static Ellipse StatusDot(Core.Classification.Quadrant q)
-        {
-            return new Ellipse
-            {
-                Width = 10,
-                Height = 10,
-                Fill = Theme.QuadrantBrush(q),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-        }
-
-        public static Rectangle AccentBar(Core.Classification.Quadrant q)
-        {
-            return new Rectangle
-            {
-                Fill = Theme.QuadrantBrush(q),
-                Width = 4,
-                RadiusX = 2,
-                RadiusY = 2
-            };
-        }
     }
 }

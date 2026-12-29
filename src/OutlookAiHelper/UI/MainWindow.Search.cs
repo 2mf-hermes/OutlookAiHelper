@@ -81,10 +81,6 @@ namespace OutlookAiHelper.UI
             field.TextChanged += (s, e) =>
             {
                 hint.Visibility = field.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
-                if (changed != null)
-                {
-                    changed();
-                }
             };
             field.KeyDown += (s, e) =>
             {
@@ -95,16 +91,22 @@ namespace OutlookAiHelper.UI
                 }
             };
 
-            var host = new Grid { Height = 34, MaxWidth = 420, HorizontalAlignment = HorizontalAlignment.Left };
+            field.Height = 44;
+            var host = new Grid { Height = 44 };
+            host.ColumnDefinitions.Add(new ColumnDefinition());
+            host.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+            var submit = UiKit.Primary(Strings.T("search.submit"), (s, e) => changed());
+            submit.IsDefault = false;
+            submit.Height = 44;
+            submit.Margin = new Thickness(8,0,0,0);
+            Grid.SetColumn(submit,1);
             host.Children.Add(field);
             host.Children.Add(hint);
+            host.Children.Add(submit);
             return host;
         }
 
-        private static string QueryOf(TextBox box)
-        {
-            return box == null ? null : box.Text;
-        }
+        private string _mailQuery = string.Empty, _todoQuery = string.Empty;
 
         /// <summary>
         /// Whether a mail answers the mail list's query: subject, the opening of its text, both
@@ -112,7 +114,7 @@ namespace OutlookAiHelper.UI
         /// sender exist - the reader asks for Mail.ReadBasic, which carries no body and no
         /// recipients - so those searches simply match nothing there rather than pretending.
         /// </summary>
-        private bool MatchesMail(MailSummary mail)
+        private static bool MatchesMail(MailSummary mail, string query)
         {
             if (mail == null)
             {
@@ -120,7 +122,7 @@ namespace OutlookAiHelper.UI
             }
 
             return ListSearch.Matches(
-                QueryOf(_mailSearch),
+                query,
                 mail.Subject,
                 mail.Preview,
                 mail.FromName,
@@ -141,7 +143,7 @@ namespace OutlookAiHelper.UI
                 return false;
             }
 
-            var query = QueryOf(_todoSearch);
+            var query = _todoQuery;
             if (!ListSearch.IsActive(query))
             {
                 return true;
@@ -166,8 +168,7 @@ namespace OutlookAiHelper.UI
         }
 
         /// <summary>
-        /// A keystroke changes what the list shows, never what was scanned: the same rows come
-        /// back the moment the field is cleared, with no trip to Outlook.
+        /// Only the button commits an edit. Rebinds never read the composing text.
         /// </summary>
         private void OnMailSearchChanged()
         {
@@ -176,6 +177,7 @@ namespace OutlookAiHelper.UI
                 return;
             }
 
+            _mailQuery = _mailSearch.Text.Trim();
             BindList();
         }
 
@@ -186,6 +188,7 @@ namespace OutlookAiHelper.UI
                 return;
             }
 
+            _todoQuery = _todoSearch.Text.Trim();
             BindTodos();
         }
     }

@@ -37,9 +37,7 @@ namespace OutlookAiHelper.Core.Models
             MailSort = DefaultMailSort;
             TodoSort = DefaultTodoSort;
             FolderPath = "Inbox";
-            VipAddresses = new List<string>();
-            UrgentKeywords = new List<string>();
-            ImportantKeywords = new List<string>();
+            Appearance = "System";
             AiEnabled = false;
             AiBaseUrl = string.Empty;
             AiModel = string.Empty;
@@ -54,9 +52,7 @@ namespace OutlookAiHelper.Core.Models
         public string Language { get; set; }
         public int ScanDays { get; set; }
         public string FolderPath { get; set; }
-        public List<string> VipAddresses { get; set; }
-        public List<string> UrgentKeywords { get; set; }
-        public List<string> ImportantKeywords { get; set; }
+        public string Appearance { get; set; }
         public bool AiEnabled { get; set; }
         public string AiBaseUrl { get; set; }
         public string AiModel { get; set; }
@@ -184,8 +180,6 @@ namespace OutlookAiHelper.Core.Models
         public static AppSettings CreateDefault()
         {
             var settings = new AppSettings();
-            settings.UrgentKeywords = Classification.RuleOptions.DefaultUrgentKeywords();
-            settings.ImportantKeywords = Classification.RuleOptions.DefaultImportantKeywords();
             return settings;
         }
     }

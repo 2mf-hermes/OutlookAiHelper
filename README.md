@@ -1,25 +1,25 @@
 # Outlook AI 助手（OutlookAiHelper）
 
-Windows 桌面小工具（WPF、.NET Framework 4.x、單一執行檔）。它用可解釋的規則掃描本機 Outlook 的郵件，分成四個象限：急件、重要、待辦、其他；AI 是選項，只用來產生摘要和分類建議。程式內建自我更新。
+在 Windows 上瀏覽本機 Outlook 郵件、整理同主題的往來信件，並將需要追蹤的郵件加入待辦。程式使用 WPF 和 .NET Framework 4.x，提供單一執行檔與內建更新功能。
 
 - 只讀取郵件：不移動、不刪除、不標記、不寄送。
 - 掃描預設排除「刪除的郵件」（含子資料夾）。
-- AI 預設關閉。開啟後，才會把**你選取的那封信**送到**你自己設定的端點**（自帶 API key）。
-- 設定、API key、待辦、覆寫紀錄只存在本機 `%LOCALAPPDATA%\OutlookAiHelper`，不在這個 repo 裡。
+- AI 預設關閉。分析前請核對服務端點與信件清單。整理對話串時，最多可一次送出 20 封信。
+- 設定、API key 和待辦存放在本機 `%LOCALAPPDATA%\OutlookAiHelper`，請勿公開設定檔。
 
 ## 主要功能
 
 | 頁面 | 內容 |
 | --- | --- |
-| 四象限 | 依規則分數列出郵件，顯示評分理由，可手動覆寫象限、在 Outlook 開啟 |
+| 郵件清單 | 按主題彙整郵件，查看內文預覽或在 Outlook 開啟原信 |
 | 待辦 | 從郵件加入待辦、完成或刪除，資料存在本機 JSON |
-| 搜尋 | 郵件清單與待回待辦各有搜尋框，可用主旨、內容摘要、寄件者、收件者等關鍵字即時篩選 |
-| 設定 | 掃描天數、關鍵字、VIP、語言（繁中／簡中／英文）、AI 供應商與模型、軟體更新 |
+| 搜尋 | 輸入主旨、內文預覽、寄件者或收件者等關鍵字後按「查詢」。清空後再按「查詢」顯示全部 |
+| 設定 | 掃描天數、外觀（跟隨系統／淺色／深色）、語言、AI 供應商與模型、軟體更新 |
 
 ## 隱私邊界
 
-1. Outlook 端只呼叫取得到屬性與列表資料夾的 COM API，不移動、刪除、標記或寄送郵件。
-2. AI 為明示開啟，逐封送出的設計；金鑰放在使用者設定檔，不進版控。
+1. 掃描不會移動、刪除或標記郵件。確認使用回覆草稿後，程式會開啟 Outlook 編輯器，由你核對收件者與內容後自行寄出。
+2. 掃描與搜尋不會呼叫 AI。按下分析並確認後，程式會向指定端點傳送主旨、正文與補充要求，不含附件。正文可能包含先前的引文，過長時會截斷。
 3. 更新功能只對 GitHub 發出 GET，不捎帶任何本機資料。
 4. `.gitignore` 排除 `dist/`、`obj/`、log、`settings.json` / `todos.json` / `overrides.json`、金鑰與憑證。
 
@@ -63,8 +63,8 @@ assets/app-icon.png          圖示來源
 tools/make_icon.py           產生 src/OutlookAiHelper/app.ico
 src/OutlookAiHelper/
   Program.cs                 進入點
-  Core/                      Models / Classification / Security / Abstractions / Application
-  Application/               使用案例（掃描、分類、隱私、待辦）
+  Core/                      Models / Security / Abstractions
+  Application/               使用案例（掃描、排序、隱私、待辦）
   Adapters/                  Outlook COM、Storage(JSON)、Ai(HTTP)、Update(GitHub)、Logging
   UI/                        MainWindow、UiKit、Theme、UpdateSheet
   Localization/Strings.cs    繁中／簡中／英文

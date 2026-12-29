@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using OutlookAiHelper.Adapters.Logging;
 using OutlookAiHelper.Core.Abstractions;
-using OutlookAiHelper.Core.Classification;
 using OutlookAiHelper.Core.Models;
 
 namespace OutlookAiHelper.Application
@@ -10,7 +9,6 @@ namespace OutlookAiHelper.Application
     public sealed class ScanResultItem
     {
         public MailSummary Mail { get; set; }
-        public ClassificationResult Classification { get; set; }
     }
 
     public sealed class ScanOutcome
@@ -28,14 +26,10 @@ namespace OutlookAiHelper.Application
     public sealed class ScanMailUseCase
     {
         private readonly IMailReader _reader;
-        private readonly IClassifier _classifier;
-        private readonly IOverrideStore _overrides;
 
-        public ScanMailUseCase(IMailReader reader, IClassifier classifier, IOverrideStore overrides)
+        public ScanMailUseCase(IMailReader reader)
         {
             _reader = reader;
-            _classifier = classifier;
-            _overrides = overrides;
         }
 
         public ScanOutcome Run(MailScanScope scope, Action<int, int> progress, Func<bool> isCancelled, Action<ScanResultItem> onItem = null)
@@ -49,8 +43,7 @@ namespace OutlookAiHelper.Application
                 return outcome;
             }
 
-            var overrideMap = _overrides.Load() ?? new Dictionary<string, OverrideEntry>();
-            var buffer = new List<MailSummary>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
 
             try
             {
@@ -62,7 +55,17 @@ namespace OutlookAiHelper.Application
                         break;
                     }
 
-                    buffer.Add(mail);
+                    if (mail == null || (!string.IsNullOrEmpty(mail.EntryId) && !seen.Add((mail.StoreId ?? "") + "\0" + mail.EntryId)))
+                    {
+                        continue;
+                    }
+
+                    var item = new ScanResultItem
+                    {
+                        Mail = mail
+                    };
+                    outcome.Items.Add(item);
+                    if (onItem != null) onItem(item);
                 }
             }
             catch (InvalidOperationException ex)
@@ -80,38 +83,9 @@ namespace OutlookAiHelper.Application
                 return outcome;
             }
 
-            if (isCancelled != null && isCancelled() && outcome.Items.Count == 0)
+            if (isCancelled != null && isCancelled())
             {
                 outcome.Cancelled = true;
-            }
-
-            var total = buffer.Count;
-            var index = 0;
-            foreach (var mail in buffer)
-            {
-                index++;
-                if (progress != null)
-                {
-                    progress(index, total);
-                }
-
-                try
-                {
-                    var item = new ScanResultItem
-                    {
-                        Mail = mail,
-                        Classification = _classifier.Classify(mail, overrideMap)
-                    };
-                    outcome.Items.Add(item);
-                    if (onItem != null)
-                    {
-                        onItem(item);
-                    }
-                }
-                catch (Exception ex)
-                {
-                    FileLogger.Error("Classify failed for item", ex);
-                }
             }
 
             return outcome;

@@ -11,13 +11,11 @@ namespace OutlookAiHelper.Application
     /// NewestFirst is the default and the reference point: a folded topic row is read as
     /// "when did something last happen in this topic", so a row's date is its newest mail
     /// and not the one it presents. Every other mode keeps newest-first for ties, so two
-    /// rows that share a sender or a quadrant still read top-down by time.
     /// </summary>
     public enum MailSortMode
     {
         NewestFirst,
         OldestFirst,
-        Quadrant,
         Sender,
         Subject
     }
@@ -42,7 +40,6 @@ namespace OutlookAiHelper.Application
         {
             MailSortMode.NewestFirst,
             MailSortMode.OldestFirst,
-            MailSortMode.Quadrant,
             MailSortMode.Sender,
             MailSortMode.Subject
         };
@@ -77,8 +74,6 @@ namespace OutlookAiHelper.Application
             {
                 case MailSortMode.OldestFirst:
                     return "mail.sort.oldest";
-                case MailSortMode.Quadrant:
-                    return "mail.sort.quadrant";
                 case MailSortMode.Sender:
                     return "mail.sort.sender";
                 case MailSortMode.Subject:
@@ -90,7 +85,6 @@ namespace OutlookAiHelper.Application
 
         /// <summary>
         /// Mails in display order. A null item, or one with no summary behind it, is dropped
-        /// rather than sorted: it has no date, no sender and no quadrant to be placed by.
         /// </summary>
         public static List<ScanResultItem> SortMails(IEnumerable<ScanResultItem> items, MailSortMode mode)
         {
@@ -109,7 +103,6 @@ namespace OutlookAiHelper.Application
         /// <summary>
         /// Topic rows in display order. The time modes read the topic's newest mail, because
         /// that is the date the row carries; every other mode reads the mail the row
-        /// presents, so a topic keeps the sender and quadrant the user sees on it.
         /// </summary>
         public static List<MailListRow> SortRows(IEnumerable<MailListRow> rows, MailSortMode mode)
         {
@@ -158,15 +151,6 @@ namespace OutlookAiHelper.Application
         }
 
         /// <summary>0 = urgent and important; the enum order is the rank order.</summary>
-        public static int QuadrantRank(ScanResultItem item)
-        {
-            if (item == null || item.Classification == null)
-            {
-                return 9;
-            }
-
-            return (int)item.Classification.Quadrant;
-        }
 
         /// <summary>Sender as one sortable string: the display name, then the address.</summary>
         public static string SenderKey(MailSummary mail)
@@ -243,8 +227,6 @@ namespace OutlookAiHelper.Application
                 {
                     case MailSortMode.OldestFirst:
                         return ReceivedOn(x.Mail).CompareTo(ReceivedOn(y.Mail));
-                    case MailSortMode.Quadrant:
-                        return QuadrantRank(x).CompareTo(QuadrantRank(y));
                     case MailSortMode.Sender:
                         return string.Compare(
                             SenderKey(x.Mail),

@@ -15,7 +15,6 @@ using OutlookAiHelper.Adapters.Outlook;
 using OutlookAiHelper.Adapters.Storage;
 using OutlookAiHelper.Application;
 using OutlookAiHelper.Core.Abstractions;
-using OutlookAiHelper.Core.Classification;
 using OutlookAiHelper.Core.Models;
 using OutlookAiHelper.Localization;
 
@@ -23,7 +22,6 @@ namespace OutlookAiHelper.UI
 {
     public sealed partial class MainWindow : Window
     {
-        private readonly RuleOptions _ruleOptions = RuleOptions.CreateDefault();
         private readonly MailSourceRuntime _mailSources = new MailSourceRuntime(new OutlookComMailReader());
 
         /// <summary>
@@ -35,25 +33,20 @@ namespace OutlookAiHelper.UI
         {
             get { return _mailSources.Reader; }
         }
-        private readonly JsonOverrideStore _overrideStore = new JsonOverrideStore();
         private readonly JsonSettingsStore _settingsStore = new JsonSettingsStore();
         private readonly PrivacyUseCase _privacy;
         private AppSettings _settings;
         private readonly TodoUseCase _todos;
         private readonly List<ScanResultItem> _items = new List<ScanResultItem>();
-        private readonly Dictionary<string, OverrideEntry> _overrides = new Dictionary<string, OverrideEntry>(StringComparer.OrdinalIgnoreCase);
 
         private ListBox _mailList;
-        private ListBox _quadrantFilter;
         private ListBox _todoList;
-        private StackPanel _reasonPanel;
         private FrameworkElement _detailHost;
         private ColumnDefinition _leftCol;
         private ColumnDefinition _rightCol;
         private bool _sidebarOpen = true;
         private volatile bool _navBusy;
         private bool _suppressTodoUi;
-        private bool _filterUpdating;
         private FrameworkElement _navHost;
         private Button _sidebarToggle;
         private TextBlock _detailTitle;
@@ -65,25 +58,20 @@ namespace OutlookAiHelper.UI
         private ScrollViewer _detailScroll;
         private StackPanel _mailFactsBlock;
         private StackPanel _mailFactsRows;
-        private StackPanel _reasonBlock;
         private TextBlock _statusText;
         private TextBlock _todoEmpty;
         private TextBlock _todoSummary;
         private ProgressBar _progress;
         private Button _scanButton;
         private Button _cancelButton;
-        private Button _reclassifyButton;
         private Button _addTodoButton;
-        private Button _navQuadrants;
+        private Button _navMail;
         private Button _navTodo;
         private Button _navSettings;
         private ComboBox _daysBox;
         private ComboBox _todoFilter;
         private TextBox _todoInput;
         private TextBox _settingsDays;
-        private TextBox _settingsUrgent;
-        private TextBox _settingsImportant;
-        private TextBox _settingsVip;
         private ComboBox _settingsLanguage;
         private ComboBox _mailSortBox;
         private CheckBox _aiEnabled;
@@ -104,12 +92,10 @@ namespace OutlookAiHelper.UI
         private Panel _emptyPanel;
         private Panel _errorPanel;
         private Panel _listPanel;
-        private Panel _quadrantPage;
+        private Panel _mailPage;
         private Panel _todoPage;
         private Panel _settingsPage;
         private StackPanel _sourceList;
-        private Quadrant _filter = Quadrant.Q1UrgentImportant;
-        private bool _filterAll;
         private string _todoFilterMode = "Open";
         private CancellationTokenSourceLike _cancel;
         private ScanResultItem _selected;
@@ -142,8 +128,8 @@ namespace OutlookAiHelper.UI
             Title = Strings.T("app.title") + "  ·  v" + AppInfo.Version;
             Width = 1180;
             Height = 760;
-            MinWidth = 900;
-            MinHeight = 600;
+            MinWidth = 430;
+            MinHeight = 440;
             FontFamily = Theme.UiFont;
             UseLayoutRounding = true;
             WindowStartupLocation = WindowStartupLocation.CenterScreen;
@@ -156,12 +142,10 @@ namespace OutlookAiHelper.UI
             {
             }
 
-            // acrylic disabled — liquid glass painted with layered brushes
 
             _settings = _settingsStore.Load();
             _mailSources.Configure(_settings);
             Strings.Language = _settings.ToUiLanguage();
-            SyncRulesFromSettings(_settings);
             _privacy = new PrivacyUseCase(JsonPaths.RootDirectory);
             _todos = new TodoUseCase(new JsonTodoStore());
 
@@ -179,11 +163,12 @@ namespace OutlookAiHelper.UI
 
             EnsureAiProviders();
             Content = BuildChrome();
+            SetupWorkspace();
             ApplySettingsToToolbar();
             _sortUiReady = true;
             RefreshAiProviderCombo();
             ShowEmpty();
-            ShowPage("quadrants");
+            ShowPage("mail");
             ConfigureAutoRefresh();
             UpdateTodoBadge();
             Loaded += async (s, e) =>
@@ -210,28 +195,13 @@ namespace OutlookAiHelper.UI
                 }
                 catch (Exception ex)
                 {
-                    ShowError("error.scan.failed");
+                    if (_items.Count == 0) ShowError("error.scan.failed"); else _statusText.Text=Strings.T("error.scan.failed");
                     _statusText.Text = ex.Message;
                 }
             };
             Loaded += async (s, e) => await StartupUpdateCheckAsync();
         }
 
-        private void SyncRulesFromSettings(AppSettings settings)
-        {
-            if (settings == null)
-            {
-                return;
-            }
-
-            _ruleOptions.UrgentKeywords = settings.UrgentKeywords != null && settings.UrgentKeywords.Count > 0
-                ? new List<string>(settings.UrgentKeywords)
-                : RuleOptions.DefaultUrgentKeywords();
-            _ruleOptions.ImportantKeywords = settings.ImportantKeywords != null && settings.ImportantKeywords.Count > 0
-                ? new List<string>(settings.ImportantKeywords)
-                : RuleOptions.DefaultImportantKeywords();
-            _ruleOptions.VipAddresses = new List<string>(settings.VipAddresses ?? new List<string>());
-        }
 
         private void ApplySettingsToToolbar()
         {
@@ -247,10 +217,10 @@ namespace OutlookAiHelper.UI
         {
             // Content backdrop (under glass control layer)
             var root = new Grid();
-            root.Children.Add(Theme.AmbientField());
+            root.Background = Theme.SurfaceBrush;
 
             // Glass control layer floats above content
-            var layout = new Grid { Margin = new Thickness(18) };
+            var layout = new Grid { Margin = new Thickness(8) };
             _leftCol = new ColumnDefinition { Width = new GridLength(SidebarWidth) };
             _rightCol = new ColumnDefinition { Width = GridLength.Auto };
             layout.ColumnDefinitions.Add(_leftCol);
@@ -263,11 +233,11 @@ namespace OutlookAiHelper.UI
             layout.Children.Add(nav);
             Grid.SetColumn(nav, 0);
 
-            var pages = new Grid { Margin = new Thickness(14, 0, 14, 0) };
-            _quadrantPage = BuildCenter();
+            var pages = _pages = new Grid { Margin = new Thickness(8,0,8,0) };
+            _mailPage = BuildCenter();
             _todoPage = BuildTodoPage();
             _settingsPage = BuildSettingsPage();
-            pages.Children.Add(_quadrantPage);
+            pages.Children.Add(_mailPage);
             pages.Children.Add(_todoPage);
             pages.Children.Add(_settingsPage);
             layout.Children.Add(pages);
@@ -307,13 +277,13 @@ namespace OutlookAiHelper.UI
             if (_leftCol != null)
             {
                 // Keep a slim rail when collapsed so the expand button stays clickable.
-                _leftCol.Width = _sidebarOpen ? new GridLength(SidebarWidth) : new GridLength(0);
+                _leftCol.Width = _sidebarOpen ? new GridLength(168) : new GridLength(0);
             }
 
             if (_rightCol != null && _detailHost != null)
             {
                 var open = _detailHost.Visibility == Visibility.Visible;
-                _rightCol.Width = open ? new GridLength(300) : new GridLength(0);
+                FitDetail(open);
             }
         }
 
@@ -390,10 +360,10 @@ namespace OutlookAiHelper.UI
 
         private void ShowPageCore(string page)
         {
-            if (_quadrantPage != null)
+            if (_mailPage != null)
             {
-                _quadrantPage.Visibility = page == "quadrants" ? Visibility.Visible : Visibility.Collapsed;
-                if (page == "quadrants")
+                _mailPage.Visibility = page == "mail" ? Visibility.Visible : Visibility.Collapsed;
+                if (page == "mail")
                 {
                     // Coming back to the mail list is the moment the 已加入待辦 tag has to be
                     // right, since the user may have added a follow-up in between.
@@ -415,9 +385,9 @@ namespace OutlookAiHelper.UI
                 _settingsPage.Visibility = page == "settings" ? Visibility.Visible : Visibility.Collapsed;
             }
 
-            if (_navQuadrants != null)
+            if (_navMail != null)
             {
-                StyleNav(_navQuadrants, page == "quadrants");
+                StyleNav(_navMail, page == "mail");
             }
 
             if (_navTodo != null)
@@ -499,8 +469,8 @@ namespace OutlookAiHelper.UI
                 TextWrapping = TextWrapping.Wrap,
                 Margin = new Thickness(6, 4, 6, 18)
             });
-            _navQuadrants = NavButton(Strings.T("nav.quadrants"), true, () => ShowPage("quadrants"));
-            stack.Children.Add(_navQuadrants);
+            _navMail = NavButton(Strings.T("nav.mail"), true, () => ShowPage("mail"));
+            stack.Children.Add(_navMail);
             _navTodo = NavButton(BuildNavTodoContent(), false, () => ShowPage("todo"));
             AutomationProperties.SetName(_navTodo, Strings.T("nav.todo"));
             stack.Children.Add(_navTodo);
@@ -604,7 +574,7 @@ namespace OutlookAiHelper.UI
 
             // Large title + grouped toolbar capsules (iOS toolbar item groups)
             var header = new StackPanel { Margin = new Thickness(4, 4, 4, 18) };
-            header.Children.Add(UiKit.TitleRow(_sidebarToggle ?? (_sidebarToggle = CreateSidebarToggle()), UiKit.Title(Strings.T("nav.quadrants"))));
+            header.Children.Add(UiKit.TitleRow(_sidebarToggle ?? (_sidebarToggle = CreateSidebarToggle()), UiKit.Title(Strings.T("nav.mail"))));
 
             var daysLabel = UiKit.Caption(Strings.T("scope.days"));
             daysLabel.VerticalAlignment = VerticalAlignment.Center;
@@ -635,35 +605,6 @@ namespace OutlookAiHelper.UI
             grid.Children.Add(header);
             Grid.SetRow(header, 0);
 
-            // iOS segmented control
-            var segments = new List<UIElement>
-            {
-                UiKit.SegmentItem(Strings.T("filter.all"), true),
-                UiKit.SegmentItem(Strings.T("quadrant.q1"), false),
-                UiKit.SegmentItem(Strings.T("quadrant.q2"), false),
-                UiKit.SegmentItem(Strings.T("quadrant.q3"), false),
-                UiKit.SegmentItem(Strings.T("quadrant.q4"), false)
-            };
-            _quadrantFilter = new ListBox
-            {
-                Margin = new Thickness(2, 0, 2, 12),
-                BorderThickness = new Thickness(0),
-                Background = Brushes.Transparent,
-                ItemContainerStyle = UiKit.FlatListItemStyle("Content.Tag"),
-                Height = 48
-            };
-            ScrollViewer.SetHorizontalScrollBarVisibility(_quadrantFilter, ScrollBarVisibility.Disabled);
-            ScrollViewer.SetVerticalScrollBarVisibility(_quadrantFilter, ScrollBarVisibility.Disabled);
-            WrapHorizontal(_quadrantFilter);
-            foreach (var seg in segments)
-            {
-                _quadrantFilter.Items.Add(seg);
-            }
-
-            _quadrantFilter.SelectionChanged += (s, e) => ApplyFilterFromUi();
-            var segmentHost = UiKit.GlassPlate(_quadrantFilter, UiKit.RadiusPanel, new Thickness(6), false);
-            grid.Children.Add(segmentHost);
-            Grid.SetRow(segmentHost, 1);
 
             var body = new Grid();
             body.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
@@ -688,12 +629,7 @@ namespace OutlookAiHelper.UI
             grid.Children.Add(bodyWrap);
             Grid.SetRow(bodyWrap, 2);
 
-            // Default the quadrant filter to the first quadrant, and let that selection do the
-            // page's first bind (BindListCore runs ShowEmpty for the pre-scan state).
-            // This has to happen after BuildListPanel: setting SelectedIndex raises
-            // SelectionChanged synchronously, the handler rebinds the mail list, and binding a
-            // list that does not exist yet threw a NullReferenceException on every launch.
-            _quadrantFilter.SelectedIndex = 1;
+            ShowEmpty();
 
             var footer = new StackPanel { Margin = new Thickness(8, 14, 8, 0) };
             _progress = new ProgressBar { Height = 6, Visibility = Visibility.Collapsed };
@@ -806,28 +742,23 @@ namespace OutlookAiHelper.UI
 
         private Panel BuildListPanel()
         {
-            _mailList = new ListBox
-            {
-                BorderThickness = new Thickness(0),
-                Background = Brushes.Transparent,
-                ItemContainerStyle = UiKit.FlatListItemStyle()
-            };
+            _mailList = new MailRows { Render = BuildListRow };
+            var listStyle = new Style(typeof(ListBoxItem));
+            listStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+            _mailList.ItemContainerStyle = listStyle;
+            VirtualizingStackPanel.SetIsVirtualizing(_mailList,true);
+            VirtualizingStackPanel.SetVirtualizationMode(_mailList,VirtualizationMode.Recycling);
+            _mailList.Background = Brushes.Transparent;
+            _mailList.BorderThickness = new Thickness(0);
             ScrollViewer.SetVerticalScrollBarVisibility(_mailList, ScrollBarVisibility.Auto);
             ScrollViewer.SetHorizontalScrollBarVisibility(_mailList, ScrollBarVisibility.Disabled);
             ScrollViewer.SetCanContentScroll(_mailList, true);
             _mailList.SelectionChanged += (s, e) =>
             {
-                if (_filterUpdating) return;
                 OnMailSelected();
             };
 
-            // Explicit ScrollViewer so long mail lists can scroll inside the panel.
-            var scroll = new ScrollViewer
-            {
-                VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
-                HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
-                Content = _mailList
-            };
+            var scroll = _mailList;
 
             // 彙整顯示: a quiet one-line tally under the list saying how many mails, how many
             // topics they folded into, and how many are already on the follow-up list.
@@ -941,10 +872,6 @@ namespace OutlookAiHelper.UI
                 LineHeight = 34
             };
 
-            _reclassifyButton = UiKit.Secondary(Strings.T("action.reclassify"), OnReclassifyClick);
-            _reclassifyButton.HorizontalAlignment = HorizontalAlignment.Stretch;
-            _reclassifyButton.Margin = new Thickness(0, 12, 0, 0);
-            _reclassifyButton.IsEnabled = false;
             _addTodoButton = UiKit.Primary(Strings.T("action.addTodo"), OnAddTodoClick);
             _addTodoButton.HorizontalAlignment = HorizontalAlignment.Stretch;
             _addTodoButton.Margin = new Thickness(0, 8, 0, 0);
@@ -960,8 +887,6 @@ namespace OutlookAiHelper.UI
             _mailFactsBlock = BuildMailFactsBlock();
             stack.Children.Add(_mailFactsBlock);
 
-            _reasonBlock = BuildReasonBlock();
-            stack.Children.Add(_reasonBlock);
 
             // The follow-up's conversation: what else was said in the topic this mail came from,
             // so a reply can be written knowing the rest of it. Filled per selection, and down
@@ -1507,18 +1432,7 @@ namespace OutlookAiHelper.UI
                 Strings.T("settings.section.refresh"),
                 SettingsRow(Strings.T("settings.autoRefresh"), _autoRefreshBox)));
 
-            // Block 5 — the words that decide a quadrant.
-            _settingsUrgent = UiKit.Input(JoinKeywords(_settings != null ? _settings.UrgentKeywords : RuleOptions.DefaultUrgentKeywords()));
-            WithName(_settingsUrgent, Strings.T("settings.urgentKeywords"));
-            _settingsImportant = UiKit.Input(JoinKeywords(_settings != null ? _settings.ImportantKeywords : RuleOptions.DefaultImportantKeywords()));
-            WithName(_settingsImportant, Strings.T("settings.importantKeywords"));
-            _settingsVip = UiKit.Input(JoinKeywords(_settings != null ? _settings.VipAddresses : new List<string>()));
-            WithName(_settingsVip, Strings.T("settings.vip"));
-            column.Children.Add(SettingsGroup(
-                Strings.T("settings.section.rules"),
-                SettingsStackedRow(Strings.T("settings.urgentKeywords"), _settingsUrgent),
-                SettingsStackedRow(Strings.T("settings.importantKeywords"), _settingsImportant),
-                SettingsStackedRow(Strings.T("settings.vip"), _settingsVip)));
+            column.Children.Add(AppearanceControl());
 
             // Blocks 6-8 — AI enhancement, privacy, software update.
             column.Children.Add(BuildAiSettingsGroup());
@@ -1871,7 +1785,7 @@ namespace OutlookAiHelper.UI
                 }
             }
 
-            var query = QueryOf(_todoSearch);
+            var query = _todoQuery;
             var searching = ListSearch.IsActive(query);
             if (_todoEmpty != null)
             {
@@ -1999,15 +1913,6 @@ namespace OutlookAiHelper.UI
                 text.Children.Add(preview);
             }
 
-            if (!string.IsNullOrEmpty(item.SourceEntryId))
-            {
-                text.Children.Add(new TextBlock
-                {
-                    Text = string.Format(Strings.T("todo.source"), item.QuadrantHint ?? "-"),
-                    FontSize = UiKit.TypeCaption,
-                    Foreground = Theme.MutedBrush
-                });
-            }
 
             // Waiting / overdue sits under the source line, in the colour that says how
             // urgent it is: amber once it has waited a week, red once the due date passed.
@@ -2263,68 +2168,6 @@ namespace OutlookAiHelper.UI
             _statusText.Text = Strings.T("error.blank.prevented");
         }
 
-        private void ApplyFilterFromUi()
-        {
-            // SelectionChanged <-> Items/SelectedIndex can recurse until StackOverflow.
-            if (_filterUpdating || _quadrantFilter == null)
-            {
-                return;
-            }
-
-            _filterUpdating = true;
-            try
-            {
-                var index = _quadrantFilter.SelectedIndex;
-                if (index < 0)
-                {
-                    index = 0;
-                }
-
-                if (index <= 0)
-                {
-                    _filterAll = true;
-                }
-                else
-                {
-                    _filterAll = false;
-                    _filter = (Quadrant)(index - 1);
-                }
-
-                // Refresh segment visuals without touching SelectedIndex.
-                var items = _quadrantFilter.Items;
-                for (var i = 0; i < items.Count; i++)
-                {
-                    items[i] = UiKit.SegmentItem(GetSegmentLabel(i), index == i);
-                }
-
-                BindList();
-            }
-            catch (Exception ex)
-            {
-                Adapters.Logging.FileLogger.Error("ApplyFilterFromUi", ex);
-            }
-            finally
-            {
-                _filterUpdating = false;
-            }
-        }
-
-        private string GetSegmentLabel(int index)
-        {
-            switch (index)
-            {
-                case 1:
-                    return Strings.T("quadrant.q1");
-                case 2:
-                    return Strings.T("quadrant.q2");
-                case 3:
-                    return Strings.T("quadrant.q3");
-                case 4:
-                    return Strings.T("quadrant.q4");
-                default:
-                    return Strings.T("filter.all");
-            }
-        }
 
         private void BindList()
         {
@@ -2389,7 +2232,9 @@ namespace OutlookAiHelper.UI
             RefreshRelatedMails();
         }
 
-        private void BindListCore()
+        private long _viewRevision;
+
+        private async void BindListCore()
         {
             // The page's first bind comes from the filter's initial selection; if anything ever
             // rebinds before BuildListPanel has run, there is simply nothing to bind into yet.
@@ -2398,38 +2243,26 @@ namespace OutlookAiHelper.UI
                 return;
             }
 
-            var source = _items
-                .Where(i => _filterAll || i.Classification.Quadrant == _filter)
-                // The search narrows the same list the quadrant filter does, so the two compose:
-                // a word narrows the quadrant rather than replacing it.
-                .Where(i => MatchesMail(i.Mail));
-
+            var revision = ++_viewRevision;
+            var snapshot = _items.ToArray();
+            var submitted = _mailQuery;
+            var order = CurrentMailSort();
             RefreshTodoEntryIds();
-
-            // Mails about the same topic fold into one row; the window only ever renders rows.
-            // The sort runs before the fold on purpose: the fold reads the order it is handed
-            // for both where a topic sits and which of its mails the row presents, so folding a
-            // list that was ordered by score would leave a topic showing an older mail while
-            // its row sat at the newer one's height. BuildRows is the one place that order is
-            // kept, and the related mails beside a follow-up use the same comparer.
-            var rows = MailOrdering.BuildRows(
-                source,
-                CurrentMailSort(),
-                id => _todoEntryIds.Contains(id),
-                key => _expandedThreads.Contains(key));
+            var linked = _todoEntryIds;
+            var expanded = new HashSet<string>(_expandedThreads, StringComparer.Ordinal);
+            try
+            {
+            var rows = await Task.Run(() => MailOrdering.BuildRows(
+                snapshot.Where(i => MatchesMail(i.Mail, submitted)), order, linked.Contains, expanded.Contains));
+            if (revision != _viewRevision || Dispatcher.HasShutdownStarted) return;
             var stats = MailThreads.Summarize(rows);
 
-            _mailList.Items.Clear();
-
-            if (rows.Count > 0)
+            var previous = _selected == null ? null : _selected.Mail;
+            _mailList.ItemsSource = rows;
+            if (previous != null && _mailPage.IsVisible)
             {
-                var stack = UiKit.ListRows();
-                for (var i = 0; i < rows.Count; i++)
-                {
-                    UiKit.AddSeparated(stack, BuildListRow(rows[i]), i == rows.Count - 1);
-                }
-
-                _mailList.Items.Add(UiKit.InsetGroupCard(stack));
+                var match = rows.FirstOrDefault(r => r.Head.Mail.EntryId == previous.EntryId && r.Head.Mail.StoreId == previous.StoreId);
+                if (match != null) _mailList.SelectedItem = match;
             }
 
             UpdateListSummary(stats);
@@ -2442,7 +2275,7 @@ namespace OutlookAiHelper.UI
                 _mailSearch.IsEnabled = _items.Count > 0;
             }
 
-            var query = QueryOf(_mailSearch);
+            var query = _mailQuery;
             var searching = ListSearch.IsActive(query);
             if (_listSearchEmpty != null)
             {
@@ -2461,6 +2294,11 @@ namespace OutlookAiHelper.UI
             else
             {
                 ShowList();
+            }
+            }
+            catch (Exception)
+            {
+                if (revision == _viewRevision) _statusText.Text = Strings.T("error.scan.failed");
             }
         }
 
@@ -2592,7 +2430,7 @@ namespace OutlookAiHelper.UI
         private FrameworkElement BuildRow(MailListRow row)
         {
             var item = row.Head;
-            var leading = UiKit.StatusDot(item.Classification.Quadrant);
+            var leading = new System.Windows.Shapes.Ellipse { Width=8, Height=8, Fill=item.Mail.IsRead ? Brushes.Transparent : Theme.AccentBrush };
 
             var titles = new StackPanel();
             // Two lines for a subject: one line was why a narrow list showed only the opening
@@ -2666,15 +2504,6 @@ namespace OutlookAiHelper.UI
                 trailing.Children.Add(chevron);
             }
 
-            trailing.Children.Add(new TextBlock
-            {
-                Text = Strings.QuadrantName(item.Classification.Quadrant),
-                FontSize = UiKit.TypeCaption,
-                FontWeight = FontWeights.Medium,
-                Foreground = Theme.SecondaryBrush,
-                Margin = new Thickness(row.IsThread ? 8 : 0, 0, 0, 0),
-                VerticalAlignment = VerticalAlignment.Center
-            });
 
             if (row.HasTodo)
             {
@@ -2856,14 +2685,13 @@ namespace OutlookAiHelper.UI
 
             UpdatePanelWidths();
 
-            if (_reclassifyButton == null)
+            if (_addTodoButton == null)
             {
                 return;
             }
 
             if (item == null)
             {
-                _reclassifyButton.IsEnabled = false;
                 _addTodoButton.IsEnabled = false;
                 if (_aiAction != null)
                 {
@@ -2872,12 +2700,9 @@ namespace OutlookAiHelper.UI
 
                 _detailTitle.Text = string.Empty;
                 ClearMailFacts();
-                SetReasonBlockVisible(false);
-                _reasonPanel.Children.Clear();
                 return;
             }
 
-            _reclassifyButton.IsEnabled = true;
             _addTodoButton.IsEnabled = true;
             if (_aiAction != null)
             {
@@ -2887,22 +2712,6 @@ namespace OutlookAiHelper.UI
             _detailTitle.Text = item.Mail.Subject;
             FillMailFacts(item);
 
-            _reasonPanel.Children.Clear();
-            SetReasonBlockVisible(item.Classification.Reasons.Count > 0);
-            foreach (var reason in item.Classification.Reasons)
-            {
-                var label = Strings.T(reason.LabelKey);
-                var detail = string.IsNullOrEmpty(reason.Detail) ? string.Empty : " (" + reason.Detail + ")";
-                var delta = reason.Delta == 0 ? string.Empty : (reason.Delta > 0 ? " +" + reason.Delta : " " + reason.Delta);
-                _reasonPanel.Children.Add(new TextBlock
-                {
-                    Text = "• " + label + detail + delta,
-                    FontSize = UiKit.TypeSubhead,
-                    Foreground = Theme.InkBrush,
-                    TextWrapping = TextWrapping.Wrap,
-                    Margin = new Thickness(16, 8, 16, 8)
-                });
-            }
         }
 
         private void OnMailSelected()
@@ -2911,22 +2720,9 @@ namespace OutlookAiHelper.UI
             _detailEntryId = null;
             // A mail row carries the topic it belongs to; selecting it shows the topic's head,
             // which is the mail the row itself presents.
-            var selected = _mailList.SelectedItem as Grid;
-            var picked = _lastPicked;
-            if (selected != null)
-            {
-                var listRow = selected.Tag as MailListRow;
-                var direct = selected.Tag as ScanResultItem;
-                if (listRow != null)
-                {
-                    picked = listRow.Head;
-                }
-                else if (direct != null)
-                {
-                    picked = direct;
-                }
-            }
-
+            var row = _mailList.SelectedItem as MailListRow;
+            if (row == null) return;
+            var picked = row.Head;
             OnMailSelectedDetail(picked);
         }
 
@@ -2940,7 +2736,7 @@ namespace OutlookAiHelper.UI
             catch (Exception ex)
             {
                 Adapters.Logging.FileLogger.Error("OnScanClick", ex);
-                ShowError("error.scan.failed");
+                if (_items.Count == 0) ShowError("error.scan.failed"); else _statusText.Text=Strings.T("error.scan.failed");
             }
         }
 
@@ -2954,6 +2750,7 @@ namespace OutlookAiHelper.UI
 
         private async Task RunScanAsync()
         {
+            if (_scanRunning) return;
             int days;
             if (!int.TryParse(Convert.ToString(_daysBox != null ? _daysBox.SelectedItem : null), out days))
             {
@@ -2963,13 +2760,15 @@ namespace OutlookAiHelper.UI
             days = ScanDays.Clamp(days);
 
             _cancel = new CancellationTokenSourceLike();
+            var scanToken = _cancel;
+            var progressClock = System.Diagnostics.Stopwatch.StartNew();
             _scanRunning = true;
             _scanButton.IsEnabled = false;
             _cancelButton.IsEnabled = true;
             _progress.Visibility = Visibility.Visible;
             _progress.IsIndeterminate = true;
             _statusText.Text = Strings.T("loading.scanning");
-            ShowList();
+            if (_items.Count == 0) ShowList();
             Adapters.Logging.FileLogger.Info("UI scan requested days=" + days);
 
             var scope = new MailScanScope
@@ -2978,8 +2777,7 @@ namespace OutlookAiHelper.UI
                 FolderPaths = new List<string> { _settings != null ? _settings.FolderPath : "Inbox" } // reader walks all stores
             };
 
-            SyncRulesFromSettings(_settings);
-            var useCase = new ScanMailUseCase(_reader, new RuleEngine(_ruleOptions), _overrideStore);
+            var useCase = new ScanMailUseCase(_reader);
             ScanOutcome outcome = null;
             Exception failure = null;
 
@@ -2992,17 +2790,22 @@ namespace OutlookAiHelper.UI
                         scope,
                         (done, total) =>
                         {
-                            Dispatcher.Invoke(() =>
+                            if (progressClock.ElapsedMilliseconds < 125) return;
+                            progressClock.Restart();
+                            Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background, new Action(() =>
                             {
+                                if (!_scanRunning || _cancel != scanToken || scanToken.IsCancelled) return;
+                                _statusText.Text = Strings.T("loading.scanning") + "  " + done.ToString("N0");
+                                _progress.IsIndeterminate = total <= 0;
                                 if (total > 0)
                                 {
                                     _progress.IsIndeterminate = false;
                                     _progress.Maximum = total;
                                     _progress.Value = Math.Min(done, total);
                                 }
-                            });
+                            }));
                         },
-                        () => _cancel.IsCancelled));
+                        () => scanToken.IsCancelled));
                 }
                 catch (Exception ex)
                 {
@@ -3015,27 +2818,24 @@ namespace OutlookAiHelper.UI
             _cancelButton.IsEnabled = false;
             _progress.Visibility = Visibility.Collapsed;
             _scanRunning = false;
+            if (scanToken.IsCancelled || (outcome != null && outcome.Cancelled)) { _statusText.Text = Strings.T("status.cancelled"); return; }
 
-            // Record what the list now corresponds to. This runs before the branches below
-            // so that a failed scan cannot leave the probe comparing against a stale
-            // fingerprint and rescanning on every tick.
-            await CaptureInboxSignatureAsync();
 
             if (failure != null)
             {
-                ShowError("error.scan.failed");
+                if (_items.Count == 0) ShowError("error.scan.failed"); else _statusText.Text=Strings.T("error.scan.failed");
                 return;
             }
 
             if (outcome == null)
             {
-                ShowError("error.scan.failed");
+                if (_items.Count == 0) ShowError("error.scan.failed"); else _statusText.Text=Strings.T("error.scan.failed");
                 return;
             }
 
             if (!string.IsNullOrEmpty(outcome.ErrorKey))
             {
-                ShowError(outcome.ErrorKey);
+                if (_items.Count == 0) ShowError(outcome.ErrorKey); else _statusText.Text=Strings.T(outcome.ErrorKey);
                 return;
             }
 
@@ -3045,39 +2845,13 @@ namespace OutlookAiHelper.UI
                 _items.Add(item);
             }
 
-            _overrides.Clear();
-            foreach (var pair in _overrideStore.Load())
-            {
-                _overrides[pair.Key] = pair.Value;
-            }
-
-            foreach (var item in _items)
-            {
-                OverrideEntry manual;
-                if (_overrides.TryGetValue(item.Mail.EntryId, out manual) && manual != null)
-                {
-                    item.Classification = new ClassificationResult(
-                        item.Mail.EntryId,
-                        manual.Quadrant,
-                        item.Classification.UrgencyScore,
-                        item.Classification.ImportanceScore,
-                        new List<ScoreReason>
-                        {
-                            new ScoreReason("override.manual", "reason.override.manual", 0, "Manual")
-                        },
-                        true);
-                }
-            }
-
-            ApplyFilterFromUi();
+            BindList();
+            await CaptureInboxSignatureAsync();
+            if (_cancel != scanToken) return;
             if (_items.Count == 0)
             {
                 ShowEmpty();
                 _statusText.Text = Strings.T("empty.title");
-            }
-            else if (outcome.Cancelled)
-            {
-                _statusText.Text = Strings.T("status.cancelled");
             }
             else
             {
@@ -3578,67 +3352,6 @@ namespace OutlookAiHelper.UI
             }
         }
 
-        private void OnReclassifyClick(object sender, RoutedEventArgs e)
-        {
-            if (_selected == null)
-            {
-                return;
-            }
-
-            var dialog = new Window
-            {
-                Title = Strings.T("pick.quadrant"),
-                Width = 320,
-                Height = 300,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Owner = this,
-                ResizeMode = ResizeMode.NoResize,
-                Background = Brushes.Transparent
-            };
-
-            var stack = new StackPanel { Margin = new Thickness(4) };
-            foreach (var q in new[]
-            {
-                Quadrant.Q1UrgentImportant,
-                Quadrant.Q2UrgentNotImportant,
-                Quadrant.Q3ImportantNotUrgent,
-                Quadrant.Q4Neither
-            })
-            {
-                var target = q;
-                var button = UiKit.Primary(Strings.QuadrantName(target), (s, args) =>
-                {
-                    ApplyOverride(_selected, target);
-                    dialog.DialogResult = true;
-                });
-                button.Margin = new Thickness(0, 0, 0, 8);
-                button.Height = 42;
-                stack.Children.Add(button);
-            }
-
-            dialog.Content = UiKit.GlassPlate(stack, UiKit.RadiusSheet, new Thickness(28, 22, 28, 24));
-            dialog.ShowDialog();
-        }
-
-        private void ApplyOverride(ScanResultItem item, Quadrant quadrant)
-        {
-            var entry = OverrideEntry.Manual(item.Mail.EntryId, quadrant);
-            _overrides[item.Mail.EntryId] = entry;
-            _overrideStore.Save(_overrides);
-            item.Classification = new ClassificationResult(
-                item.Mail.EntryId,
-                quadrant,
-                item.Classification.UrgencyScore,
-                item.Classification.ImportanceScore,
-                new List<ScoreReason>
-                {
-                    new ScoreReason("override.manual", "reason.override.manual", 0, "Manual")
-                },
-                true);
-            BindList();
-            OnMailSelected();
-        }
-
         private void OnSaveSettingsClick(object sender, RoutedEventArgs e)
         {
             // One range rule for both surfaces: an unparsable or out-of-bounds entry keeps
@@ -3652,34 +3365,27 @@ namespace OutlookAiHelper.UI
             }
 
             var previousLanguage = _settings.Language;
+            _settings.Appearance = _appearance.SelectedIndex == 1 ? "Light" : _appearance.SelectedIndex == 2 ? "Dark" : "System";
+            PaintWorkspace();
             _settings.ScanDays = days;
-            _settings.UrgentKeywords = SplitKeywords(_settingsUrgent != null ? _settingsUrgent.Text : null);
-            _settings.ImportantKeywords = SplitKeywords(_settingsImportant != null ? _settingsImportant.Text : null);
-            _settings.VipAddresses = SplitKeywords(_settingsVip != null ? _settingsVip.Text : null);
-            _settings.AiEnabled = _aiEnabled != null && _aiEnabled.IsChecked == true;
+            if (_aiEnabled != null && _aiEnabled.IsChecked.HasValue)
+                _settings.AiEnabled = _aiEnabled.IsChecked.Value;
             SyncSelectedProviderFromUi();
             var selectedP = _settings.GetSelectedProvider();
-            _settings.AiBaseUrl = selectedP != null ? selectedP.BaseUrl : string.Empty;
-            _settings.AiModel = selectedP != null ? selectedP.Model : string.Empty;
-            _settings.AiApiKey = selectedP != null ? selectedP.ApiKey : string.Empty;
+            if (selectedP != null)
+            {
+                _settings.AiBaseUrl = selectedP.BaseUrl;
+                _settings.AiModel = selectedP.Model;
+                _settings.AiApiKey = selectedP.ApiKey;
+            }
             _settings.CheckForUpdatesOnStartup = _updateAutoCheck != null && _updateAutoCheck.IsChecked == true;
             _settings.AutoRefreshMinutes = SelectedAutoRefreshMinutes();
             _settings.MailSort = SelectedMailSort().ToString();
             var langIndex = _settingsLanguage != null ? _settingsLanguage.SelectedIndex : 0;
             _settings.Language = langIndex == 1 ? "zh-CN" : (langIndex == 2 ? "en-US" : "zh-TW");
 
-            if (_settings.UrgentKeywords.Count == 0)
-            {
-                _settings.UrgentKeywords = RuleOptions.DefaultUrgentKeywords();
-            }
-
-            if (_settings.ImportantKeywords.Count == 0)
-            {
-                _settings.ImportantKeywords = RuleOptions.DefaultImportantKeywords();
-            }
 
             _settingsStore.Save(_settings);
-            SyncRulesFromSettings(_settings);
             ConfigureAutoRefresh();
             Strings.Language = _settings.ToUiLanguage();
             ApplySettingsToToolbar();
@@ -3754,53 +3460,7 @@ namespace OutlookAiHelper.UI
         }
 
         private void OnAiActionClick(object sender, RoutedEventArgs e)
-        {
-            if (_selected == null)
-            {
-                return;
-            }
-
-            var ai = BuildAi();
-            if (ai == null || !ai.IsEnabled)
-            {
-                _statusText.Text = Strings.T("ai.disabled");
-                return;
-            }
-
-            var reasons = _selected.Classification.Reasons
-                .Select(r => Strings.T(r.LabelKey))
-                .ToList();
-            var request = new AiRequest
-            {
-                Subject = _selected.Mail.Subject,
-                FromName = _selected.Mail.FromName,
-                Quadrant = Strings.QuadrantName(_selected.Classification.Quadrant),
-                Reasons = reasons,
-                Instruction = "Explain priority in 2 short sentences and suggest one next action."
-            };
-
-            if (!ConfirmAiWhitelist(request))
-            {
-                return;
-            }
-
-            try
-            {
-                var result = ai.Suggest(request);
-                if (result != null && result.Success)
-                {
-                    MessageBox.Show(result.Text, Strings.T("ai.action"), MessageBoxButton.OK, MessageBoxImage.Information);
-                }
-                else
-                {
-                    _statusText.Text = Strings.T(result != null && result.ErrorKey != null ? result.ErrorKey : "ai.failed");
-                }
-            }
-            catch (Exception)
-            {
-                _statusText.Text = Strings.T("ai.failed");
-            }
-        }
+        { ShowAssistant(); }
 
         private IAiCapability BuildAi()
         {
@@ -3817,60 +3477,6 @@ namespace OutlookAiHelper.UI
                 ApiKey = sel != null ? sel.ApiKey : _settings.AiApiKey,
                 TimeoutMs = 15000
             });
-        }
-
-        private bool ConfirmAiWhitelist(AiRequest request)
-        {
-            var dialog = new Window
-            {
-                Title = Strings.T("ai.consent.title"),
-                Width = 460,
-                Height = 360,
-                WindowStartupLocation = WindowStartupLocation.CenterOwner,
-                Owner = this,
-                ResizeMode = ResizeMode.NoResize,
-                Background = Brushes.Transparent
-            };
-
-            var stack = new StackPanel { Margin = new Thickness(24) };
-            stack.Children.Add(new TextBlock
-            {
-                Text = Strings.T("ai.consent.body"),
-                TextWrapping = TextWrapping.Wrap,
-                Foreground = Theme.InkBrush,
-                Margin = new Thickness(0, 0, 0, 12)
-            });
-            stack.Children.Add(new TextBlock
-            {
-                Text = "Subject: " + request.Subject
-                    + "\nFrom: " + request.FromName
-                    + "\nQuadrant: " + request.Quadrant
-                    + "\nReasons: " + string.Join(", ", request.Reasons),
-                TextWrapping = TextWrapping.Wrap,
-                FontFamily = new FontFamily("Consolas"),
-                FontSize = UiKit.TypeCaption,
-                Foreground = Theme.InkBrush,
-                Margin = new Thickness(0, 0, 0, 10)
-            });
-
-            var approved = false;
-            var row = new StackPanel { Orientation = Orientation.Horizontal };
-            var send = UiKit.Primary(Strings.T("ai.consent.send"), (s, e) =>
-            {
-                approved = true;
-                dialog.DialogResult = true;
-            });
-            var cancel = UiKit.Secondary(Strings.T("ai.consent.cancel"), (s, e) =>
-            {
-                dialog.DialogResult = true;
-            });
-            send.Margin = new Thickness(0, 0, 8, 0);
-            row.Children.Add(send);
-            row.Children.Add(cancel);
-            stack.Children.Add(row);
-            dialog.Content = UiKit.GlassPlate(stack, UiKit.RadiusSheet, new Thickness(28, 22, 28, 24));
-            dialog.ShowDialog();
-            return approved;
         }
 
         private void RestartApp()
@@ -3938,17 +3544,15 @@ namespace OutlookAiHelper.UI
             {
                 _privacy.ClearLocalData(true, true, true);
                 _todos.ClearAll();
-                _overrides.Clear();
                 _items.Clear();
                 _settings = AppSettings.CreateDefault();
                 _settingsStore.Save(_settings);
-                SyncRulesFromSettings(_settings);
                 ApplySettingsToToolbar();
             RefreshAiProviderCombo();
                 BindTodos();
                 BindList();
                 _statusText.Text = Strings.T("privacy.cleared");
-                ShowPage("quadrants");
+                ShowPage("mail");
                 ShowEmpty();
             }
             catch (Exception ex)

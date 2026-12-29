@@ -13,7 +13,7 @@ namespace OutlookAiHelper.UI
         public static readonly Color Canvas = Color.FromRgb(0xEC, 0xEA, 0xE6);
         public static readonly Color CanvasTop = Color.FromRgb(0xF3, 0xF1, 0xED);
         public static readonly Color Surface = Color.FromRgb(0xF9, 0xF7, 0xF4);
-        public static readonly Color Card = Color.FromRgb(0xFE, 0xFD, 0xFB);
+        public static Color Card = Colors.White;
         public static readonly Color Label = Color.FromRgb(0x3F, 0x3B, 0x38);
         public static readonly Color SecondaryLabel = Color.FromRgb(0x6F, 0x69, 0x63);
         public static readonly Color TertiaryLabel = Color.FromRgb(0x9A, 0x93, 0x8B);
@@ -27,13 +27,15 @@ namespace OutlookAiHelper.UI
         public static readonly Color Rose = Color.FromRgb(0xC4, 0xA5, 0x9B);
         public static readonly Color Gold = Color.FromRgb(0xC2, 0xA8, 0x78);
 
-        public static readonly Color Q1 = Color.FromRgb(0xC4, 0x8A, 0x82);
-        public static readonly Color Q2 = Color.FromRgb(0xC2, 0xA8, 0x78);
-        public static readonly Color Q3 = Color.FromRgb(0x00, 0x78, 0xD4); // important = Outlook blue
-        public static readonly Color Q4 = Color.FromRgb(0xA8, 0xA2, 0x9A);
         public static readonly Color Danger = Color.FromRgb(0xB8, 0x6B, 0x62);
-        public static readonly Color Ink = Label;
-        public static readonly Color InkMuted = SecondaryLabel;
+        public static Color Ink = Label;
+        public static Color InkMuted = SecondaryLabel;
+        public static void SetMode(bool dark)
+        {
+            Card=SystemParameters.HighContrast?SystemColors.WindowColor:dark?Color.FromRgb(30,31,34):Colors.White;
+            Ink=SystemParameters.HighContrast?SystemColors.WindowTextColor:dark?Color.FromRgb(243,244,247):Color.FromRgb(30,32,36);
+            InkMuted=SystemParameters.HighContrast?Ink:dark?Color.FromRgb(189,194,204):Color.FromRgb(80,87,98);
+        }
 
         public static Brush InkBrush
         {
@@ -47,7 +49,7 @@ namespace OutlookAiHelper.UI
 
         public static Brush SecondaryBrush
         {
-            get { return new SolidColorBrush(SecondaryLabel); }
+            get { return new SolidColorBrush(InkMuted); }
         }
 
         public static Brush AccentBrush
@@ -89,20 +91,6 @@ namespace OutlookAiHelper.UI
             get { return new SolidColorBrush(Color.FromArgb(0x24, Accent.R, Accent.G, Accent.B)); }
         }
 
-        public static Brush QuadrantBrush(Core.Classification.Quadrant q)
-        {
-            switch (q)
-            {
-                case Core.Classification.Quadrant.Q1UrgentImportant:
-                    return new SolidColorBrush(Q1);
-                case Core.Classification.Quadrant.Q2UrgentNotImportant:
-                    return new SolidColorBrush(Q2);
-                case Core.Classification.Quadrant.Q3ImportantNotUrgent:
-                    return new SolidColorBrush(Q3);
-                default:
-                    return new SolidColorBrush(Q4);
-            }
-        }
 
         public static FontFamily UiFont
         {

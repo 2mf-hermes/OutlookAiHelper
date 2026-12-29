@@ -34,7 +34,7 @@ namespace OutlookAiHelper.Application
             Persist();
         }
 
-        public TodoItem AddFromMail(MailSummary mail, string quadrantHint)
+        public TodoItem AddFromMail(MailSummary mail)
         {
             if (mail == null)
             {
@@ -42,7 +42,7 @@ namespace OutlookAiHelper.Application
             }
 
             var title = string.IsNullOrEmpty(mail.Subject) ? (mail.FromName ?? "Untitled") : mail.Subject;
-            var item = TodoItem.Create(title, mail.EntryId, quadrantHint, SenderOf(mail), TodoDates.ToUtc(mail.ReceivedOn));
+            var item = TodoItem.Create(title, mail.EntryId, SenderOf(mail), TodoDates.ToUtc(mail.ReceivedOn));
             _items.Insert(0, item);
             Persist();
             return item;
@@ -65,7 +65,7 @@ namespace OutlookAiHelper.Application
         /// Adds what the composer collected. The item is inserted at the top like the
         /// other add paths, so a follow-up just created is where the user looks first.
         /// </summary>
-        public TodoItem AddDraft(TodoDraft draft, string quadrantHint)
+        public TodoItem AddDraft(TodoDraft draft)
         {
             if (draft == null || string.IsNullOrWhiteSpace(draft.Title))
             {
@@ -75,7 +75,6 @@ namespace OutlookAiHelper.Application
             var item = TodoItem.Create(
                 draft.Title.Trim(),
                 draft.SourceEntryId,
-                quadrantHint,
                 draft.SourceFrom,
                 draft.SourceReceivedOn);
             ApplyDraft(item, draft);

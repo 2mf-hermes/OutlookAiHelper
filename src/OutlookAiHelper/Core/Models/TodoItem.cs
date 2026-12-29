@@ -15,7 +15,6 @@ namespace OutlookAiHelper.Core.Models
         public string Title { get; set; }
         public string Note { get; set; }
         public string SourceEntryId { get; set; }
-        public string QuadrantHint { get; set; }
         public TodoStatus Status { get; set; }
         public DateTime CreatedOn { get; set; }
         public DateTime UpdatedOn { get; set; }
@@ -95,7 +94,6 @@ namespace OutlookAiHelper.Core.Models
         public static TodoItem Create(
             string title,
             string sourceEntryId = null,
-            string quadrantHint = null,
             string sourceFrom = null,
             DateTime? sourceReceivedOn = null)
         {
@@ -106,7 +104,6 @@ namespace OutlookAiHelper.Core.Models
                 Title = title ?? string.Empty,
                 Note = string.Empty,
                 SourceEntryId = sourceEntryId,
-                QuadrantHint = quadrantHint,
                 SourceFrom = sourceFrom,
                 SourceReceivedOn = sourceReceivedOn,
                 Status = TodoStatus.Open,
