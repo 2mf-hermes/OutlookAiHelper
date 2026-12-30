@@ -82,7 +82,14 @@ namespace OutlookAiHelper.UI
         private TextBox _aiProviderName;
         private TextBox _aiApiKeyPlain;
         private CheckBox _aiKeyReveal;
-        private bool _aiEditingIsNew;
+        private AiProviderProfile _editProfile;
+        private ComboBox _protocol;
+        private TextBox _modelId;
+        private int _modelRevision;
+        private string AiLabel(string tw,string cn,string en)
+        {
+            return _settings.Language=="en-US"?en:_settings.Language=="zh-CN"?cn:tw;
+        }
         private ComboBox _aiModel;
         private TextBlock _aiModelHint;
         private bool _aiUiSync;
@@ -1606,27 +1613,46 @@ namespace OutlookAiHelper.UI
             _aiKeyReveal.Margin = new Thickness(10, 0, 0, 0);
             _aiKeyReveal.Checked += (s, e) => ApplyKeyVisibility(true);
             _aiKeyReveal.Unchecked += (s, e) => ApplyKeyVisibility(false);
-            var keyFields = new StackPanel { Orientation = Orientation.Horizontal };
+            var keyFields = new WrapPanel();
             keyFields.Children.Add(_aiApiKey);
             keyFields.Children.Add(_aiApiKeyPlain);
             keyFields.Children.Add(_aiKeyReveal);
-
+            _protocol=UiKit.Select();
+            _protocol.ItemsSource=new[]{"OpenAI / Compatible","Google Gemini","Anthropic Claude"};
+            _protocol.Width=200;
+            _modelId=UiKit.Input("");_modelId.Width=200;WithName(_modelId,"Model ID");
             _aiModel = UiKit.Select();
             WithName(_aiModel, Strings.T("ai.models"));
             _aiModel.Width = 200;
             var load = UiKit.Secondary(Strings.T("ai.loadModels"), OnAiLoadModels);
             load.Margin = new Thickness(8, 0, 0, 0);
             load.Height = 32;
-            load.MinWidth = 88;
-            var modelFields = new StackPanel { Orientation = Orientation.Horizontal };
+            var modelFields = new WrapPanel();
+            _aiModel.SelectionChanged+=(s,e)=>{if(!_aiUiSync && _aiModel.SelectedItem!=null)_modelId.Text=(string)_aiModel.SelectedItem;};
+            _protocol.SelectionChanged+=(s,e)=>{
+                if(_aiUiSync)return;
+                _aiBaseUrl.Text=DefaultRoot();
+                _aiKeyReveal.IsChecked=false;SetAiKeyUiValue("");
+                _aiModel.ItemsSource=null;_modelId.Clear();++_modelRevision;
+            };
+            _aiBaseUrl.TextChanged+=(s,e)=>{
+                if(_aiUiSync)return;
+                ++_modelRevision;_aiModel.ItemsSource=null;_modelId.Clear();
+                SetAiKeyUiValue("");_aiModelHint.Text=ManualHint();
+            };
+            _aiApiKey.PasswordChanged+=(s,e)=>++_modelRevision;
+            _aiApiKeyPlain.TextChanged+=(s,e)=>++_modelRevision;
+            load.MinWidth=88;
             modelFields.Children.Add(_aiModel);
             modelFields.Children.Add(load);
 
             var body = UiKit.ListRows();
+            UiKit.AddSeparated(body,SettingsRow(AiLabel("API 格式","API 格式","API format"),_protocol),false);
             UiKit.AddSeparated(body, SettingsRow(Strings.T("ai.name"), _aiProviderName), false);
             UiKit.AddSeparated(body, SettingsRow(Strings.T("ai.baseUrl"), _aiBaseUrl), false);
             UiKit.AddSeparated(body, SettingsRow(Strings.T("ai.apiKey"), keyFields), false);
-            UiKit.AddSeparated(body, SettingsRow(Strings.T("ai.models"), modelFields), true);
+            UiKit.AddSeparated(body,SettingsRow(Strings.T("ai.models"),modelFields),false);
+            UiKit.AddSeparated(body,SettingsRow("Model ID",_modelId),true);
             editor.Children.Add(body);
 
             _aiModelHint = new TextBlock
@@ -1860,12 +1886,10 @@ namespace OutlookAiHelper.UI
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(1, GridUnitType.Star) });
             grid.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
 
-            var toggle = new CheckBox
-            {
-                IsChecked = item.Status == TodoStatus.Done,
-                VerticalAlignment = VerticalAlignment.Center,
-                Margin = new Thickness(12, 0, 8, 0)
-            };
+            var toggle = UiKit.AppleCheck("");
+            toggle.IsChecked = item.Status == TodoStatus.Done;
+            toggle.VerticalAlignment = VerticalAlignment.Center;
+            toggle.Margin = new Thickness(8,0,4,0);
             // The box itself carries no text, so without this a screen reader would read a
             // bare "check box" and the user could not tell which task it completes.
             AutomationProperties.SetName(toggle, string.Format(Strings.T("todo.toggleDone"), item.Title));
@@ -2951,12 +2975,7 @@ namespace OutlookAiHelper.UI
                 UiKit.AddSeparated(_aiProviderList, BuildAiProviderRow(providers[i]), i == providers.Count - 1);
             }
 
-            PushProviderToFields();
-            var selected = _settings.GetSelectedProvider();
-            if (selected != null && _aiEditor != null && _aiEditor.Visibility == Visibility.Visible)
-            {
-                FillAiEditor(selected);
-            }
+            _aiProviderList.IsEnabled=!IsAiEditorOpen();
         }
 
         /// <summary>One provider row: its name and URL, with 編輯 / 移除 on the right.</summary>
@@ -2994,7 +3013,18 @@ namespace OutlookAiHelper.UI
             }
 
             var provider = pr;
-            var actions = new StackPanel { Orientation = Orientation.Horizontal };
+            var actions = new WrapPanel();
+            if (_settings.SelectedAiProviderId != pr.Id)
+            {
+                var activate=UiKit.Secondary(AiLabel("使用","使用","Use"),(s,e)=>{
+                    if(IsAiEditorOpen())return;
+                    _settings.SelectedAiProviderId=provider.Id;
+                    SaveProviderState();
+                    RefreshAiProviderCombo();
+                });
+                activate.Height=34;activate.MinWidth=52;activate.Margin=new Thickness(0,0,8,0);
+                actions.Children.Add(activate);
+            }
             var edit = UiKit.Secondary(Strings.T("ai.edit"), (s, e) => BeginAiEdit(provider));
             edit.Height = 30;
             edit.MinWidth = 56;
@@ -3005,235 +3035,70 @@ namespace OutlookAiHelper.UI
             actions.Children.Add(edit);
             actions.Children.Add(remove);
 
-            return UiKit.ListRow(null, body, actions);
+            actions.Margin=new Thickness(0,8,0,0);
+            body.Children.Add(actions);
+            return UiKit.ListRow(null,body,null);
         }
 
-        /// <summary>Mirrors the selected provider into the editor fields.</summary>
-        private void PushProviderToFields()
+        private void SaveProviderState()
         {
-            var pr = _settings != null ? _settings.GetSelectedProvider() : null;
-            if (_aiProviderName != null)
-            {
-                _aiProviderName.Text = pr != null && !string.IsNullOrEmpty(pr.Name) ? pr.Name : "Provider";
-            }
-
-            if (_aiBaseUrl != null)
-            {
-                _aiBaseUrl.Text = pr != null ? pr.BaseUrl : string.Empty;
-            }
-
-            SetAiKeyUiValue(pr != null ? pr.ApiKey : string.Empty);
-            FillModelCombo(pr);
+            var p=_settings.GetSelectedProvider();
+            if(p!=null){_settings.AiBaseUrl=p.BaseUrl;_settings.AiModel=p.Model;_settings.AiApiKey=p.ApiKey;}
+            if(_aiEnabled!=null)_settings.AiEnabled=_aiEnabled.IsChecked==true;
+            _settingsStore.Save(_settings);
         }
 
-        private void FillModelCombo(AiProviderProfile pr)
+        private void BeginAiEdit(AiProviderProfile p)
         {
-            if (_aiModel == null)
-            {
-                return;
-            }
-
-            _aiUiSync = true;
-            try
-            {
-                _aiModel.Items.Clear();
-                if (pr != null && pr.CachedModels != null)
-                {
-                    foreach (var m in pr.CachedModels)
-                    {
-                        if (!string.IsNullOrEmpty(m))
-                        {
-                            _aiModel.Items.Add(m);
-                        }
-                    }
-                }
-
-                if (pr != null && !string.IsNullOrEmpty(pr.Model))
-                {
-                    if (!_aiModel.Items.Contains(pr.Model))
-                    {
-                        _aiModel.Items.Add(pr.Model);
-                    }
-
-                    _aiModel.SelectedItem = pr.Model;
-                }
-                else if (_aiModel.Items.Count > 0)
-                {
-                    _aiModel.SelectedIndex = 0;
-                }
-            }
-            finally
-            {
-                _aiUiSync = false;
-            }
+            if(p==null || IsAiEditorOpen())return;
+            _editProfile=p;
+            _aiUiSync=true;
+            _aiEditor.Visibility=Visibility.Visible;
+            _aiKeyReveal.IsChecked=false;
+            _aiProviderName.Text=p.Name;
+            _protocol.SelectedIndex=p.Protocol=="Gemini"?1:p.Protocol=="Claude"?2:0;
+            _aiBaseUrl.Text=string.IsNullOrWhiteSpace(p.BaseUrl)?DefaultRoot():p.BaseUrl;
+            SetAiKeyUiValue(p.ApiKey);
+            _aiModel.ItemsSource=p.CachedModels;
+            _aiModel.SelectedItem=p.Model;
+            _modelId.Text=p.Model??"";
+            _aiModelHint.Text=ManualHint();
+            _aiProviderList.IsEnabled=false;
+            _aiUiSync=false;
+            _aiProviderName.Focus();
         }
-
-        /// <summary>
-        /// Applies what the open editor shows to the selected provider. Skipped when the editor is
-        /// closed: the stored profile is then the truth and the fields are only mirrors of it.
-        /// </summary>
+        private string ManualHint(){return AiLabel("也可直接輸入模型 ID。","也可直接输入模型 ID。","You can also enter a model ID directly.");}
+        private string DefaultRoot(){return _protocol.SelectedIndex==1?"https://generativelanguage.googleapis.com/v1beta":_protocol.SelectedIndex==2?"https://api.anthropic.com/v1":"https://api.openai.com/v1";}
+        private string ProtocolName(){return _protocol.SelectedIndex==1?"Gemini":_protocol.SelectedIndex==2?"Claude":"OpenAI";}
+        private void OnAiProviderAdd(object sender,RoutedEventArgs e)
+        {
+            BeginAiEdit(new AiProviderProfile{Name="Provider "+(_settings.AiProviders.Count+1)});
+        }
+        private void RemoveAiProvider(AiProviderProfile p)
+        {
+            if(IsAiEditorOpen())return;
+            if(_settings.AiProviders.Count<=1){_statusText.Text=Strings.T("ai.remove.last");return;}
+            _settings.AiProviders.Remove(p);
+            if(_settings.SelectedAiProviderId==p.Id){_settings.SelectedAiProviderId=_settings.AiProviders[0].Id;_aiEnabled.IsChecked=false;}
+            SaveProviderState();RefreshAiProviderCombo();
+        }
         private void SyncSelectedProviderFromUi()
         {
-            if (_aiUiSync || _settings == null || !IsAiEditorOpen())
-            {
-                return;
-            }
-
-            EnsureAiProviders();
-            var pr = _settings.GetSelectedProvider();
-            if (pr == null)
-            {
-                return;
-            }
-
-            var name = _aiProviderName != null ? _aiProviderName.Text.Trim() : string.Empty;
-            if (name.Length > 0)
-            {
-                pr.Name = name;
-            }
-
-            pr.BaseUrl = _aiBaseUrl != null ? _aiBaseUrl.Text.Trim() : pr.BaseUrl;
-            pr.ApiKey = AiKeyUiValue().Trim();
-            if (_aiModel != null && _aiModel.SelectedItem != null)
-            {
-                pr.Model = Convert.ToString(_aiModel.SelectedItem);
-            }
-
-            if (pr.CachedModels == null)
-            {
-                pr.CachedModels = new List<string>();
-            }
-
-            if (_aiModel != null)
-            {
-                foreach (var item in _aiModel.Items)
-                {
-                    var s = Convert.ToString(item);
-                    if (!string.IsNullOrEmpty(s) && !pr.CachedModels.Contains(s))
-                    {
-                        pr.CachedModels.Add(s);
-                    }
-                }
-            }
+            if(!IsAiEditorOpen() || _editProfile==null)return;
+            var p=_editProfile;
+            p.Name=string.IsNullOrWhiteSpace(_aiProviderName.Text)?ProtocolName():_aiProviderName.Text.Trim();
+            p.Protocol=ProtocolName();p.BaseUrl=_aiBaseUrl.Text.Trim();p.ApiKey=AiKeyUiValue().Trim();
+            p.Model=_modelId.Text.Trim();p.CachedModels=_aiModel.Items.Cast<string>().ToList();
+            if(!_settings.AiProviders.Contains(p)){_settings.AiProviders.Add(p);_settings.SelectedAiProviderId=p.Id;}
+            OnAiEditorCancel(null,null);
         }
-
-        /// <summary>編輯: opens the in-place editor on one stored profile.</summary>
-        private void BeginAiEdit(AiProviderProfile pr)
+        private void OnAiEditorDone(object sender,RoutedEventArgs e)
         {
-            if (pr == null)
-            {
-                return;
-            }
-
-            EnsureAiProviders();
-            _aiEditingIsNew = false;
-            _settings.SelectedAiProviderId = pr.Id;
-            FillAiEditor(pr);
-            if (_aiEditor != null)
-            {
-                _aiEditor.Visibility = Visibility.Visible;
-            }
-
-            ApplyKeyVisibility(IsKeyRevealed());
-            RefreshAiProviderCombo();
+            SyncSelectedProviderFromUi();SaveProviderState();
         }
-
-        /// <summary>Copies a stored profile into the editor fields.</summary>
-        private void FillAiEditor(AiProviderProfile pr)
+        private void OnAiEditorCancel(object sender,RoutedEventArgs e)
         {
-            if (pr == null)
-            {
-                return;
-            }
-
-            _aiUiSync = true;
-            try
-            {
-                if (_aiProviderName != null)
-                {
-                    _aiProviderName.Text = !string.IsNullOrEmpty(pr.Name) ? pr.Name : "Provider";
-                }
-
-                if (_aiBaseUrl != null)
-                {
-                    _aiBaseUrl.Text = pr.BaseUrl ?? string.Empty;
-                }
-
-                SetAiKeyUiValue(pr.ApiKey);
-                FillModelCombo(pr);
-            }
-            finally
-            {
-                _aiUiSync = false;
-            }
-        }
-
-        /// <summary>新增: appends an empty profile and opens its editor straight away.</summary>
-        private void OnAiProviderAdd(object sender, RoutedEventArgs e)
-        {
-            EnsureAiProviders();
-            var n = _settings.AiProviders.Count + 1;
-            var pr = new AiProviderProfile { Name = "Provider " + n };
-            _settings.AiProviders.Add(pr);
-            _settings.SelectedAiProviderId = pr.Id;
-            BeginAiEdit(pr);
-            _aiEditingIsNew = true;
-        }
-
-        /// <summary>移除: drops one profile; the last one stays, so the list is never empty.</summary>
-        private void RemoveAiProvider(AiProviderProfile pr)
-        {
-            EnsureAiProviders();
-            if (pr == null)
-            {
-                return;
-            }
-
-            if (_settings.AiProviders.Count <= 1)
-            {
-                if (_statusText != null)
-                {
-                    _statusText.Text = Strings.T("ai.remove.last");
-                }
-
-                return;
-            }
-
-            _settings.AiProviders.Remove(pr);
-            _settings.SelectedAiProviderId = _settings.AiProviders[0].Id;
-            _aiEditingIsNew = false;
-            HideAiEditor();
-            RefreshAiProviderCombo();
-        }
-
-        /// <summary>完成: keeps what was typed, then closes the editor.</summary>
-        private void OnAiEditorDone(object sender, RoutedEventArgs e)
-        {
-            SyncSelectedProviderFromUi();
-            _aiEditingIsNew = false;
-            HideAiEditor();
-            RefreshAiProviderCombo();
-        }
-
-        /// <summary>
-        /// 取消: drops what was typed. A profile that was added in this same edit and never
-        /// confirmed goes with it, so a cancelled 新增 does not leave an empty row behind.
-        /// </summary>
-        private void OnAiEditorCancel(object sender, RoutedEventArgs e)
-        {
-            EnsureAiProviders();
-            HideAiEditor();
-            var pr = _settings.GetSelectedProvider();
-            if (_aiEditingIsNew && pr != null && _settings.AiProviders.Count > 1)
-            {
-                _settings.AiProviders.Remove(pr);
-                _settings.SelectedAiProviderId = _settings.AiProviders[0].Id;
-                pr = _settings.GetSelectedProvider();
-            }
-
-            _aiEditingIsNew = false;
-            FillAiEditor(pr);
-            RefreshAiProviderCombo();
+            ++_modelRevision;_editProfile=null;HideAiEditor();SetAiKeyUiValue("");RefreshAiProviderCombo();
         }
 
         private bool IsAiEditorOpen()
@@ -3314,57 +3179,30 @@ namespace OutlookAiHelper.UI
             }
         }
 
-        private void OnAiLoadModels(object sender, RoutedEventArgs e)
+        private async void OnAiLoadModels(object sender, RoutedEventArgs e)
         {
+            var id=++_modelRevision;
+            var button=(Button)sender;
+            var cap=new Adapters.Ai.HttpAiCapability(new Adapters.Ai.AiProviderConfig{
+                Protocol=ProtocolName(),BaseUrl=_aiBaseUrl.Text.Trim(),ApiKey=AiKeyUiValue().Trim(),TimeoutMs=15000});
+            button.IsEnabled=false;
+            _aiModelHint.Text=AiLabel("正在載入模型…","正在加载模型…","Loading models…");
             try
             {
-                SyncSelectedProviderFromUi();
-                EnsureAiProviders();
-                var pr = _settings.GetSelectedProvider();
-                if (pr == null || string.IsNullOrEmpty(pr.BaseUrl) || string.IsNullOrEmpty(pr.ApiKey))
+                var models=await Task.Run(()=>cap.ListModels());
+                if(id!=_modelRevision || !IsAiEditorOpen())return;
+                if(models.Count==0)
                 {
-                    if (_aiModelHint != null)
-                    {
-                        _aiModelHint.Text = Strings.T("ai.models.empty");
-                    }
-
-                    return;
+                    var reason=cap.Error=="ai.path"?AiLabel("請檢查 API 網址與格式。","请检查 API 地址与格式。","Check API URL and format."):cap.Error=="ai.request"?"HTTP 400":Strings.T(cap.Error??"ai.models.failed");
+                    _aiModelHint.Text=reason+" "+ManualHint();return;
                 }
-
-                var cap = new OutlookAiHelper.Adapters.Ai.HttpAiCapability(
-                    new OutlookAiHelper.Adapters.Ai.AiProviderConfig
-                    {
-                        BaseUrl = pr.BaseUrl,
-                        ApiKey = pr.ApiKey,
-                        Model = pr.Model,
-                        TimeoutMs = 15000
-                    });
-                var models = cap.ListModels();
-                if (models == null || models.Count == 0)
-                {
-                    if (_aiModelHint != null)
-                    {
-                        _aiModelHint.Text = Strings.T("ai.models.failed");
-                    }
-
-                    return;
-                }
-
-                pr.CachedModels = models;
-                FillModelCombo(pr);
-                if (_aiModelHint != null)
-                {
-                    _aiModelHint.Text = string.Format(Strings.T("ai.models.loaded"), models.Count);
-                }
+                var current=_modelId.Text.Trim();
+                _aiModel.ItemsSource=models;
+                if(models.Contains(current))_aiModel.SelectedItem=current;
+                else if(current.Length==0)_aiModel.SelectedIndex=0;
+                _aiModelHint.Text=string.Format(Strings.T("ai.models.loaded"),models.Count);
             }
-            catch (Exception ex)
-            {
-                Adapters.Logging.FileLogger.Error("OnAiLoadModels", ex);
-                if (_aiModelHint != null)
-                {
-                    _aiModelHint.Text = Strings.T("ai.models.failed");
-                }
-            }
+            finally{button.IsEnabled=true;}
         }
 
         private void OnSaveSettingsClick(object sender, RoutedEventArgs e)
@@ -3487,6 +3325,7 @@ namespace OutlookAiHelper.UI
             var sel = _settings.GetSelectedProvider();
             return new OutlookAiHelper.Adapters.Ai.HttpAiCapability(new OutlookAiHelper.Adapters.Ai.AiProviderConfig
             {
+                Protocol = sel == null ? "OpenAI" : sel.Protocol,
                 BaseUrl = sel != null ? sel.BaseUrl : _settings.AiBaseUrl,
                 Model = sel != null ? sel.Model : _settings.AiModel,
                 ApiKey = sel != null ? sel.ApiKey : _settings.AiApiKey,

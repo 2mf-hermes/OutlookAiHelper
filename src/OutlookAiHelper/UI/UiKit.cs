@@ -602,9 +602,33 @@ namespace OutlookAiHelper.UI
                 FontWeight = FontWeights.Regular,
                 Foreground = Theme.InkBrush,
                 VerticalContentAlignment = VerticalAlignment.Center,
-                MinHeight = 24,
-                Margin = new Thickness(0, 2, 0, 8)
+                MinHeight = 36,
+                Margin = new Thickness(0, 2, 0, 2)
             };
+            check.Background=Theme.ControlFill;
+            check.BorderBrush=Theme.MutedBrush;
+            check.Template=(ControlTemplate)XamlReader.Parse(@"<ControlTemplate xmlns='http://schemas.microsoft.com/winfx/2006/xaml/presentation' xmlns:x='http://schemas.microsoft.com/winfx/2006/xaml' TargetType='{x:Type CheckBox}'>
+              <DockPanel x:Name='Row' Background='Transparent'>
+                <Border x:Name='FocusRing' VerticalAlignment='Center' Width='28' Height='28' CornerRadius='8' BorderThickness='2' Padding='2'>
+                  <Border x:Name='Box' BorderThickness='1' CornerRadius='5' BorderBrush='{TemplateBinding BorderBrush}' Background='{TemplateBinding Background}'>
+                    <Path x:Name='Tick' Width='12' Height='9' Stretch='Uniform' Data='M1,5 L5,9 L13,1' Stroke='White' StrokeThickness='2' StrokeLineJoin='Round' StrokeStartLineCap='Round' StrokeEndLineCap='Round' Visibility='Hidden'/>
+                  </Border>
+                </Border>
+                <ContentPresenter Margin='6,0,0,0' VerticalAlignment='Center' RecognizesAccessKey='True'/>
+              </DockPanel>
+              <ControlTemplate.Triggers>
+                <Trigger Property='IsChecked' Value='True'>
+                  <Setter TargetName='Box' Property='Background' Value='{DynamicResource MailCheck}'/>
+                  <Setter TargetName='Box' Property='BorderBrush' Value='{DynamicResource MailCheck}'/>
+                  <Setter TargetName='Tick' Property='Stroke' Value='{DynamicResource MailCheckInk}'/>
+                  <Setter TargetName='Tick' Property='Visibility' Value='Visible'/>
+                </Trigger>
+                <Trigger Property='IsMouseOver' Value='True'><Setter TargetName='Box' Property='BorderBrush' Value='{DynamicResource MailLabel}'/></Trigger>
+                <Trigger Property='IsKeyboardFocused' Value='True'><Setter TargetName='FocusRing' Property='BorderBrush' Value='{DynamicResource MailLabel}'/></Trigger>
+                <Trigger Property='IsPressed' Value='True'><Setter TargetName='Row' Property='Opacity' Value='0.75'/></Trigger>
+                <Trigger Property='IsEnabled' Value='False'><Setter TargetName='Row' Property='Opacity' Value='0.5'/></Trigger>
+              </ControlTemplate.Triggers>
+            </ControlTemplate>");
             // A WPF CheckBox does not derive its automation name from its content, so a
             // screen reader would announce a bare "check box" — name it explicitly.
             if (!string.IsNullOrEmpty(content))

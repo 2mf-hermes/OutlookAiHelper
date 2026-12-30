@@ -101,6 +101,9 @@ namespace OutlookAiHelper.Adapters.Storage
 
         [DataMember(Order = 6)]
         public List<string> CachedModels { get; set; }
+
+        [DataMember(Order = 7)]
+        public string Protocol { get; set; }
     }
 
     /// <summary>
@@ -268,6 +271,7 @@ namespace OutlookAiHelper.Adapters.Storage
                     BaseUrl = r.BaseUrl ?? string.Empty,
                     ApiKey = r.ApiKey ?? string.Empty,
                     Model = r.Model ?? string.Empty,
+                    Protocol = r.Protocol ?? "OpenAI",
                     CachedModels = r.CachedModels ?? new List<string>()
                 });
             }
@@ -297,6 +301,7 @@ namespace OutlookAiHelper.Adapters.Storage
                     BaseUrl = item.BaseUrl,
                     ApiKey = item.ApiKey,
                     Model = item.Model,
+                    Protocol = item.Protocol ?? "OpenAI",
                     CachedModels = item.CachedModels ?? new List<string>()
                 });
             }

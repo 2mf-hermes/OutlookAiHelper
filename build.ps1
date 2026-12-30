@@ -50,6 +50,7 @@ $sys = @(
   (Join-Path $fw 'System.dll'),
   (Join-Path $fw 'System.Core.dll'),
   (Join-Path $fw 'System.Runtime.Serialization.dll'),
+  (Join-Path $fw 'System.Web.Extensions.dll'),
   (Join-Path $fw 'System.Security.dll')
 )
 foreach ($p in ($wpf + $sys + @($csc))) {

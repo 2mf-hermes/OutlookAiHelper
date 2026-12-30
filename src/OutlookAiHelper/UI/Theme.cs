@@ -75,6 +75,8 @@ namespace OutlookAiHelper.UI
                 app.Resources["MailLine"] = Hairline;
                 app.Resources["MailLabel"] = InkBrush;
                 app.Resources["MailHover"] = RowSelectedBrush;
+                app.Resources["MailCheck"] = PrimaryFill;
+                app.Resources["MailCheckInk"] = OnPrimary;
             }
         }
 
