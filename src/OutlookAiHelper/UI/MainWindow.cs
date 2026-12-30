@@ -162,6 +162,7 @@ namespace OutlookAiHelper.UI
             }
 
             EnsureAiProviders();
+            PaintWorkspace();
             Content = BuildChrome();
             SetupWorkspace();
             ApplySettingsToToolbar();
@@ -217,7 +218,7 @@ namespace OutlookAiHelper.UI
         {
             // Content backdrop (under glass control layer)
             var root = new Grid();
-            root.Background = Theme.SurfaceBrush;
+            root.Background = Theme.Backdrop;
 
             // Glass control layer floats above content
             var layout = new Grid { Margin = new Thickness(8) };
@@ -573,7 +574,7 @@ namespace OutlookAiHelper.UI
             grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
             // Large title + grouped toolbar capsules (iOS toolbar item groups)
-            var header = new StackPanel { Margin = new Thickness(4, 4, 4, 18) };
+            var header = new StackPanel { Margin = new Thickness(4, 4, 4, 10) };
             header.Children.Add(UiKit.TitleRow(_sidebarToggle ?? (_sidebarToggle = CreateSidebarToggle()), UiKit.Title(Strings.T("nav.mail"))));
 
             var daysLabel = UiKit.Caption(Strings.T("scope.days"));
@@ -745,6 +746,20 @@ namespace OutlookAiHelper.UI
             _mailList = new MailRows { Render = BuildListRow };
             var listStyle = new Style(typeof(ListBoxItem));
             listStyle.Setters.Add(new Setter(Control.HorizontalContentAlignmentProperty, HorizontalAlignment.Stretch));
+            var itemTemplate = new ControlTemplate(typeof(ListBoxItem));
+            var plate = new FrameworkElementFactory(typeof(Border));
+            plate.SetValue(Border.BackgroundProperty,new TemplateBindingExtension(Control.BackgroundProperty));
+            plate.SetValue(Border.CornerRadiusProperty,new CornerRadius(8));
+            plate.AppendChild(new FrameworkElementFactory(typeof(ContentPresenter)));
+            itemTemplate.VisualTree=plate;
+            listStyle.Setters.Add(new Setter(Control.TemplateProperty,itemTemplate));
+            listStyle.Setters.Add(new Setter(Control.BackgroundProperty,Brushes.Transparent));
+            var hover = new Trigger {Property=UIElement.IsMouseOverProperty,Value=true};
+            hover.Setters.Add(new Setter(Control.BackgroundProperty,Theme.ControlFill));
+            listStyle.Triggers.Add(hover);
+            var selectedRow = new Trigger {Property=ListBoxItem.IsSelectedProperty,Value=true};
+            selectedRow.Setters.Add(new Setter(Control.BackgroundProperty,Theme.RowSelectedBrush));
+            listStyle.Triggers.Add(selectedRow);
             _mailList.ItemContainerStyle = listStyle;
             VirtualizingStackPanel.SetIsVirtualizing(_mailList,true);
             VirtualizingStackPanel.SetVirtualizationMode(_mailList,VirtualizationMode.Recycling);

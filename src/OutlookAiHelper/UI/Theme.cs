@@ -30,42 +30,83 @@ namespace OutlookAiHelper.UI
         public static readonly Color Danger = Color.FromRgb(0xB8, 0x6B, 0x62);
         public static Color Ink = Label;
         public static Color InkMuted = SecondaryLabel;
+        // A binding keeps each template brush live when WPF seals its style.
+        private static readonly SolidColorBrush[] ColorsByRole = {
+            new SolidColorBrush(Ink), new SolidColorBrush(InkMuted), new SolidColorBrush(Card),
+            new SolidColorBrush(Fill), new SolidColorBrush(Separator), new SolidColorBrush(Accent),
+            new SolidColorBrush(Danger), new SolidColorBrush(Gold), new SolidColorBrush(Canvas),
+            new SolidColorBrush(AccentDeep), new SolidColorBrush(Colors.White), new SolidColorBrush(Fill)
+        };
+        private static Brush Paint(int slot)
+        {
+            var brush = new SolidColorBrush();
+            System.Windows.Data.BindingOperations.SetBinding(brush, SolidColorBrush.ColorProperty,
+                new System.Windows.Data.Binding("Color") { Source = ColorsByRole[slot], Mode = System.Windows.Data.BindingMode.OneWay });
+            return brush;
+        }
+        public static Brush ControlFill { get { return Paint(3); } }
+        public static Brush Hairline { get { return Paint(4); } }
+        public static Brush Backdrop { get { return Paint(8); } }
+        public static Brush PrimaryFill { get { return Paint(9); } }
+        public static Brush OnPrimary { get { return Paint(10); } }
         public static void SetMode(bool dark)
         {
             Card=SystemParameters.HighContrast?SystemColors.WindowColor:dark?Color.FromRgb(30,31,34):Colors.White;
             Ink=SystemParameters.HighContrast?SystemColors.WindowTextColor:dark?Color.FromRgb(243,244,247):Color.FromRgb(30,32,36);
             InkMuted=SystemParameters.HighContrast?Ink:dark?Color.FromRgb(189,194,204):Color.FromRgb(80,87,98);
+            var hc = SystemParameters.HighContrast;
+            ColorsByRole[0].Color = Ink;
+            ColorsByRole[1].Color = InkMuted;
+            ColorsByRole[2].Color = Card;
+            ColorsByRole[3].Color = hc ? Card : dark ? Color.FromRgb(51,53,58) : Color.FromRgb(238,240,244);
+            ColorsByRole[4].Color = hc ? Ink : dark ? Color.FromRgb(77,79,84) : Color.FromRgb(210,214,220);
+            ColorsByRole[5].Color = hc ? Ink : dark ? Color.FromRgb(130,194,255) : Color.FromRgb(0,86,177);
+            ColorsByRole[6].Color = hc ? Ink : dark ? Color.FromRgb(255,149,142) : Color.FromRgb(175,38,32);
+            ColorsByRole[7].Color = hc ? Ink : dark ? Color.FromRgb(255,205,117) : Color.FromRgb(130,78,0);
+            ColorsByRole[8].Color = hc ? Card : dark ? Color.FromRgb(19,20,22) : Color.FromRgb(245,246,248);
+            ColorsByRole[9].Color = hc ? SystemColors.HighlightColor : Color.FromRgb(0,95,192);
+            ColorsByRole[10].Color = hc ? SystemColors.HighlightTextColor : Colors.White;
+            ColorsByRole[11].Color = hc ? Card : dark ? Color.FromRgb(36,63,92) : Color.FromRgb(222,237,255);
+            var app = System.Windows.Application.Current;
+            if (app != null)
+            {
+                app.Resources["MailField"] = ControlFill;
+                app.Resources["MailPopup"] = SurfaceBrush;
+                app.Resources["MailLine"] = Hairline;
+                app.Resources["MailLabel"] = InkBrush;
+                app.Resources["MailHover"] = RowSelectedBrush;
+            }
         }
 
         public static Brush InkBrush
         {
-            get { return new SolidColorBrush(Ink); }
+            get { return Paint(0); }
         }
 
         public static Brush MutedBrush
         {
-            get { return new SolidColorBrush(InkMuted); }
+            get { return Paint(1); }
         }
 
         public static Brush SecondaryBrush
         {
-            get { return new SolidColorBrush(InkMuted); }
+            get { return Paint(1); }
         }
 
         public static Brush AccentBrush
         {
-            get { return new SolidColorBrush(Accent); }
+            get { return Paint(5); }
         }
 
         public static Brush DangerBrush
         {
-            get { return new SolidColorBrush(Danger); }
+            get { return Paint(6); }
         }
 
         /// <summary>Long-waiting (but not yet overdue) follow-ups.</summary>
         public static Brush WarningBrush
         {
-            get { return new SolidColorBrush(Gold); }
+            get { return Paint(7); }
         }
 
         /// <summary>Soft rose wash marking a follow-up row that is past its due date.</summary>
@@ -82,13 +123,13 @@ namespace OutlookAiHelper.UI
 
         public static Brush SurfaceBrush
         {
-            get { return new SolidColorBrush(Card); }
+            get { return Paint(2); }
         }
 
         /// <summary>Soft accent wash for the row the right-hand panel is showing.</summary>
         public static Brush RowSelectedBrush
         {
-            get { return new SolidColorBrush(Color.FromArgb(0x24, Accent.R, Accent.G, Accent.B)); }
+            get { return Paint(11); }
         }
 
 

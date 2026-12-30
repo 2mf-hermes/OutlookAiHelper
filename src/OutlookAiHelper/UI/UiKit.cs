@@ -52,107 +52,17 @@ namespace OutlookAiHelper.UI
             return new CornerRadius(r);
         }
 
-        #region Liquid Glass material
-
-        /// <summary>Glass fill — quiet white with soft cool tint.</summary>
-        public static Brush LiquidGlassFill(double opacity = 1.0)
-        {
-            // macOS translucent material (light) — shows canvas through
-            var b = new LinearGradientBrush
-            {
-                StartPoint = new Point(0.5, 0),
-                EndPoint = new Point(0.5, 1)
-            };
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(A(0xD8, opacity), 0xFF, 0xFF, 0xFF), 0.0));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(A(0xC0, opacity), 0xF8, 0xF8, 0xFA), 0.55));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(A(0xCC, opacity), 0xF2, 0xF2, 0xF5), 1.0));
-            return b;
-        }
-
-        /// <summary>Clearer glass for fields.</summary>
-        public static Brush LiquidGlassClear()
-        {
-            return new SolidColorBrush(Color.FromArgb(0xFF, 0xE8, 0xE6, 0xE1));
-        }
-
-        /// <summary>Edge stroke — soft white rim.</summary>
-        public static Brush GlassEdge()
-        {
-            return new SolidColorBrush(Color.FromArgb(0xFF, 0xE8, 0xE6, 0xE1));
-        }
-
-        /// <summary>Specular sheen (very subtle).</summary>
-        public static Brush GlassSheen()
-        {
-            var b = new LinearGradientBrush
-            {
-                StartPoint = new Point(0, 0),
-                EndPoint = new Point(0.2, 1)
-            };
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x22, 0xFF, 0xFF, 0xFF), 0.0));
-            b.GradientStops.Add(new GradientStop(Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 0.55));
-            return b;
-        }
-
-        /// <summary>Top specular hairline.</summary>
-        public static Brush GlassTopSpec()
-        {
-            return new LinearGradientBrush(
-                Color.FromArgb(0xC0, 0xFF, 0xFF, 0xFF),
-                Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
-                90);
-        }
-
-        /// <summary>Prominent glass — muted sage accent (Morandi).</summary>
-        public static Brush ProminentGlass()
-        {
-            var b = new LinearGradientBrush
-            {
-                StartPoint = new Point(0.5, 0),
-                EndPoint = new Point(0.5, 1)
-            };
-            b.GradientStops.Add(new GradientStop(Color.FromRgb(0x2B, 0x88, 0xD8), 0.0));
-            b.GradientStops.Add(new GradientStop(Color.FromRgb(0x00, 0x78, 0xD4), 1.0));
-            return b;
-        }
-
-        public static Brush CardBrush()
-        {
-            return new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF));
-        }
-
-        public static Brush FillSecondary()
-        {
-            return new SolidColorBrush(Color.FromRgb(0xE0, 0xDD, 0xD7));
-        }
-
-        public static Brush SeparatorBrush()
-        {
-            return new SolidColorBrush(Color.FromArgb(0x33, 0xB8, 0xB0, 0xA4));
-        }
-
-        public static Brush FillPrimary()
-        {
-            return ProminentGlass();
-        }
-
-        private static byte A(byte a, double opacity)
-        {
-            var v = (int)(a * opacity);
-            if (v < 0)
-            {
-                v = 0;
-            }
-
-            if (v > 255)
-            {
-                v = 255;
-            }
-
-            return (byte)v;
-        }
-
-        #endregion
+        // Keep existing callers, but use the same flat surfaces in every window.
+        public static Brush LiquidGlassFill(double opacity = 1.0) { return Theme.SurfaceBrush; }
+        public static Brush LiquidGlassClear() { return Theme.ControlFill; }
+        public static Brush GlassEdge() { return Theme.Hairline; }
+        public static Brush GlassSheen() { return Brushes.Transparent; }
+        public static Brush GlassTopSpec() { return Brushes.Transparent; }
+        public static Brush ProminentGlass() { return Theme.PrimaryFill; }
+        public static Brush CardBrush() { return Theme.SurfaceBrush; }
+        public static Brush FillSecondary() { return Theme.ControlFill; }
+        public static Brush SeparatorBrush() { return Theme.Hairline; }
+        public static Brush FillPrimary() { return Theme.PrimaryFill; }
 
         /// <summary>Soft float shadow.</summary>
         public static DropShadowEffect GlassFloatShadow()
@@ -185,58 +95,12 @@ namespace OutlookAiHelper.UI
         /// </summary>
         public static Border GlassPlate(UIElement child, double radius, Thickness padding, bool prominentShadow = true)
         {
-            var body = new Border
-            {
-                Background = LiquidGlassFill(),
-                BorderBrush = GlassEdge(),
-                BorderThickness = new Thickness(1.15),
-                CornerRadius = R(radius),
-                Child = new Border
-                {
-                    Padding = padding,
-                    Background = Brushes.Transparent,
-                    Child = child
-                }
-            };
-
-            var sheen = new Border
-            {
-                Background = GlassSheen(),
-                CornerRadius = R(radius),
-                IsHitTestVisible = false
-            };
-
-            var topSpec = new Border
-            {
-                Height = 1.5,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(radius * 0.4, 1, radius * 0.4, 0),
-                Background = GlassTopSpec(),
-                CornerRadius = new CornerRadius(1),
-                IsHitTestVisible = false
-            };
-
-            var bottomLift = new Border
-            {
-                Margin = new Thickness(1.5),
-                BorderThickness = new Thickness(0, 0, 0, 1.2),
-                BorderBrush = new LinearGradientBrush(
-                    Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF),
-                    Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF),
-                    90),
-                CornerRadius = new CornerRadius(0, 0, radius, radius),
-                IsHitTestVisible = false
-            };
-
-            var stack = new Grid();
-            stack.Children.Add(body);
-            stack.Children.Add(sheen);
-            stack.Children.Add(topSpec);
-            stack.Children.Add(bottomLift);
-
             return new Border
             {
-                                Child = stack
+                Background = Theme.SurfaceBrush,
+                CornerRadius = R(System.Math.Min(radius, 12)),
+                Padding = padding,
+                Child = child
             };
         }
 
@@ -391,7 +255,7 @@ namespace OutlookAiHelper.UI
             var plate = new FrameworkElementFactory(typeof(Border));
             plate.SetValue(Border.CornerRadiusProperty, R(RadiusControl));
             plate.SetValue(Border.BackgroundProperty, LiquidGlassFill(0.98));
-            plate.SetValue(Border.BorderBrushProperty, (Brush)new SolidColorBrush(Color.FromRgb(0xD0, 0xCB, 0xC3)));
+            plate.SetValue(Border.BorderBrushProperty, (Brush)Theme.Hairline);
             plate.SetValue(Border.BorderThicknessProperty, new Thickness(1.1));
             plate.SetValue(Border.PaddingProperty, new Thickness(2, 6, 2, 6));
 
@@ -420,7 +284,7 @@ namespace OutlookAiHelper.UI
                     Text = sectionHeader,
                     FontSize = TypeFootnote,
                     FontWeight = FontWeights.SemiBold,
-                    Foreground = new SolidColorBrush(Theme.SecondaryLabel),
+                    Foreground = Theme.SecondaryBrush,
                     Margin = new Thickness(14, 0, 0, 8)
                 });
             }
@@ -441,7 +305,7 @@ namespace OutlookAiHelper.UI
             return new Border
             {
                 Background = CardBrush(),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x1A, 0xB8, 0xB0, 0xA4)),
+                BorderBrush = Theme.Hairline,
                 BorderThickness = new Thickness(1),
                 CornerRadius = R(RadiusPanel),
                 ClipToBounds = true,
@@ -494,7 +358,7 @@ namespace OutlookAiHelper.UI
                 list.Children.Add(new Separator
                 {
                     Height = 1,
-                    Background = new SolidColorBrush(Color.FromRgb(0xFF, 0xFF, 0xFF)),
+                    Background = Theme.Hairline,
                     Margin = new Thickness(16, 0, 0, 0)
                 });
             }
@@ -616,9 +480,9 @@ namespace OutlookAiHelper.UI
                 Height = 28,
                 MinWidth = 80,
                 Padding = new Thickness(16, 0, 16, 0),
-                Background = new SolidColorBrush(Color.FromRgb(0xF5, 0xF3, 0xEF)),
-                Foreground = new SolidColorBrush(Color.FromRgb(0xC0, 0x39, 0x2B)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xC0, 0x39, 0x2B)),
+                Background = Theme.ControlFill,
+                Foreground = Theme.DangerBrush,
+                BorderBrush = Theme.DangerBrush,
                 BorderThickness = new Thickness(1),
                 Cursor = Cursors.Hand,
                 FontSize = TypeButton,
@@ -634,8 +498,8 @@ namespace OutlookAiHelper.UI
             var template = new ControlTemplate(typeof(Button));
             var border = new FrameworkElementFactory(typeof(Border));
             border.SetValue(Border.CornerRadiusProperty, R(6));
-            border.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0xF5, 0xF3, 0xEF)));
-            border.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromRgb(0xC0, 0x39, 0x2B)));
+            border.SetValue(Border.BackgroundProperty, Theme.ControlFill);
+            border.SetValue(Border.BorderBrushProperty, Theme.DangerBrush);
             border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
             border.SetValue(Border.PaddingProperty, new Thickness(14, 0, 14, 0));
             var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
@@ -702,36 +566,29 @@ namespace OutlookAiHelper.UI
         private static ControlTemplate GlassButtonTemplate(bool prominent)
         {
             var template = new ControlTemplate(typeof(Button));
-            var root = new FrameworkElementFactory(typeof(Grid));
-
-            var plate = new FrameworkElementFactory(typeof(Border));
-            plate.SetValue(Border.CornerRadiusProperty, R(RadiusControl));
-            plate.SetValue(Border.BackgroundProperty, prominent ? ProminentGlass() : (Brush)new SolidColorBrush(Color.FromRgb(0xE2, 0xDF, 0xD9)));
-            plate.SetValue(Border.BorderBrushProperty, prominent ? (Brush)new SolidColorBrush(Color.FromArgb(0x55, 0xFF, 0xFF, 0xFF)) : (Brush)new SolidColorBrush(Color.FromRgb(0xC5, 0xC0, 0xB8)));
+            var plate = new FrameworkElementFactory(typeof(Border), "Plate");
+            plate.SetValue(Border.BackgroundProperty, prominent ? Theme.PrimaryFill : Theme.ControlFill);
+            plate.SetValue(Border.CornerRadiusProperty, R(8));
             plate.SetValue(Border.BorderThicknessProperty, new Thickness(1));
-            
-            var sheen = new FrameworkElementFactory(typeof(Border));
-            sheen.SetValue(Border.CornerRadiusProperty, R(RadiusControl));
-            sheen.SetValue(Border.BackgroundProperty, GlassSheen());
-            sheen.SetValue(UIElement.IsHitTestVisibleProperty, false);
-
-            var top = new FrameworkElementFactory(typeof(Border));
-            top.SetValue(Border.HeightProperty, 1.25);
-            top.SetValue(Border.VerticalAlignmentProperty, VerticalAlignment.Top);
-            top.SetValue(Border.MarginProperty, new Thickness(16, 1, 16, 0));
-            top.SetValue(Border.BackgroundProperty, GlassTopSpec());
-            top.SetValue(UIElement.IsHitTestVisibleProperty, false);
-
+            plate.SetValue(Border.PaddingProperty, new Thickness(6,0,6,0));
             var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
             presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
             presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-            presenter.SetValue(System.Windows.Documents.TextElement.ForegroundProperty, prominent ? Brushes.White : Theme.InkBrush);
-
-            root.AppendChild(plate);
-            root.AppendChild(sheen);
-            root.AppendChild(top);
-            root.AppendChild(presenter);
-            template.VisualTree = root;
+            presenter.SetValue(System.Windows.Documents.TextElement.ForegroundProperty, prominent ? Theme.OnPrimary : Theme.InkBrush);
+            plate.AppendChild(presenter);
+            template.VisualTree = plate;
+            foreach (var state in new[] { UIElement.IsMouseOverProperty, UIElement.IsKeyboardFocusedProperty })
+            {
+                var t = new Trigger { Property=state, Value=true };
+                t.Setters.Add(new Setter(Border.BorderBrushProperty, prominent ? Theme.OnPrimary : Theme.AccentBrush, "Plate"));
+                template.Triggers.Add(t);
+            }
+            var press = new Trigger { Property=Button.IsPressedProperty, Value=true };
+            press.Setters.Add(new Setter(UIElement.OpacityProperty, 0.78, "Plate"));
+            template.Triggers.Add(press);
+            var disabled = new Trigger { Property=UIElement.IsEnabledProperty, Value=false };
+            disabled.Setters.Add(new Setter(UIElement.OpacityProperty, 0.52, "Plate"));
+            template.Triggers.Add(disabled);
             return template;
         }
 
@@ -804,8 +661,8 @@ namespace OutlookAiHelper.UI
 
             var plate = new FrameworkElementFactory(typeof(Border));
             plate.SetValue(Border.CornerRadiusProperty, R(RadiusField));
-            plate.SetValue(Border.BackgroundProperty, (Brush)new SolidColorBrush(Color.FromRgb(0xF2, 0xF0, 0xEB)));
-            plate.SetValue(Border.BorderBrushProperty, (Brush)new SolidColorBrush(Color.FromRgb(0xD0, 0xCB, 0xC3)));
+            plate.SetValue(Border.BackgroundProperty, (Brush)Theme.ControlFill);
+            plate.SetValue(Border.BorderBrushProperty, (Brush)Theme.Hairline);
             plate.SetValue(Border.BorderThicknessProperty, new Thickness(1));
             plate.SetValue(Border.PaddingProperty, new Thickness(Space2, 0, Space2, 0));
 
@@ -817,6 +674,7 @@ namespace OutlookAiHelper.UI
             var scroll = new FrameworkElementFactory(typeof(ScrollViewer));
             scroll.Name = "PART_ContentHost";
             scroll.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            scroll.SetValue(FrameworkElement.MarginProperty, new Thickness(10,0,10,0));
 
             root.AppendChild(plate);
             root.AppendChild(sheen);
@@ -833,8 +691,8 @@ namespace OutlookAiHelper.UI
 
             var plate = new FrameworkElementFactory(typeof(Border));
             plate.SetValue(Border.CornerRadiusProperty, R(RadiusField));
-            plate.SetValue(Border.BackgroundProperty, (Brush)new SolidColorBrush(Color.FromRgb(0xF2, 0xF0, 0xEB)));
-            plate.SetValue(Border.BorderBrushProperty, (Brush)new SolidColorBrush(Color.FromRgb(0xD0, 0xCB, 0xC3)));
+            plate.SetValue(Border.BackgroundProperty, (Brush)Theme.ControlFill);
+            plate.SetValue(Border.BorderBrushProperty, (Brush)Theme.Hairline);
             plate.SetValue(Border.BorderThicknessProperty, new Thickness(1));
             plate.SetValue(Border.PaddingProperty, new Thickness(Space2, 0, Space2, 0));
 
@@ -846,6 +704,7 @@ namespace OutlookAiHelper.UI
             var scroll = new FrameworkElementFactory(typeof(ScrollViewer));
             scroll.Name = "PART_ContentHost";
             scroll.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            scroll.SetValue(FrameworkElement.MarginProperty, new Thickness(10,0,10,0));
 
             root.AppendChild(plate);
             root.AppendChild(sheen);
@@ -952,17 +811,15 @@ namespace OutlookAiHelper.UI
       <ToggleButton.Template>
         <ControlTemplate TargetType='{x:Type ToggleButton}'>
           <Border x:Name='Chrome' CornerRadius='7' BorderThickness='1'
-                  BorderBrush='#D0CBC3' Background='#F2F0EB'>
-            <Border.Effect>
-              <DropShadowEffect BlurRadius='8' ShadowDepth='1' Opacity='0.10' Color='#3A4A5A'/>
-            </Border.Effect>
+                  BorderBrush='{DynamicResource MailLine}' Background='{DynamicResource MailField}'>
+
           </Border>
           <ControlTemplate.Triggers>
             <Trigger Property='IsMouseOver' Value='True'>
-              <Setter TargetName='Chrome' Property='Background' Value='#CCFFFFFF'/>
+              <Setter TargetName='Chrome' Property='Background' Value='{DynamicResource MailHover}'/>
             </Trigger>
             <Trigger Property='IsChecked' Value='True'>
-              <Setter TargetName='Chrome' Property='Background' Value='#E6FFFFFF'/>
+              <Setter TargetName='Chrome' Property='Background' Value='{DynamicResource MailHover}'/>
               <Setter TargetName='Chrome' Property='BorderBrush' Value='#990078D4'/>
             </Trigger>
           </ControlTemplate.Triggers>
@@ -975,13 +832,13 @@ namespace OutlookAiHelper.UI
                       ContentTemplate='{TemplateBinding SelectionBoxItemTemplate}'
                       ContentTemplateSelector='{TemplateBinding ItemTemplateSelector}'/>
     <Path HorizontalAlignment='Right' VerticalAlignment='Center' Margin='0,0,10,0'
-          Width='8' Height='4.5' Fill='#6E6E73' Stretch='Uniform'
+          Width='8' Height='4.5' Fill='{DynamicResource MailLabel}' Stretch='Uniform'
           Data='M 0,0 L 4,4 L 8,0 L 7,0 L 4,3 L 1,0 Z' IsHitTestVisible='False'/>
     <Popup x:Name='PART_Popup' Placement='Bottom' HorizontalOffset='0' VerticalOffset='4'
            AllowsTransparency='True' PopupAnimation='Fade'
            IsOpen='{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}}'>
       <Border CornerRadius='8' Padding='4' MinWidth='104'
-              Background='#FBFAF8' BorderBrush='#D0CBC3' BorderThickness='1'>
+              Background='{DynamicResource MailPopup}' BorderBrush='{DynamicResource MailLine}' BorderThickness='1'>
         <Border.Effect>
           <DropShadowEffect BlurRadius='28' ShadowDepth='8' Opacity='0.22' Color='#1A2230'/>
         </Border.Effect>
@@ -999,8 +856,8 @@ namespace OutlookAiHelper.UI
             return new Border
             {
                 CornerRadius = R(10),
-                Background = new SolidColorBrush(Color.FromRgb(0xF2, 0xF0, 0xEB)),
-                BorderBrush = new SolidColorBrush(Color.FromRgb(0xD0, 0xCB, 0xC3)),
+                Background = Theme.ControlFill,
+                BorderBrush = Theme.Hairline,
                 BorderThickness = new Thickness(1),
                 MinHeight = 32,
                 Padding = new Thickness(2, 0, 2, 0),
@@ -1028,7 +885,7 @@ namespace OutlookAiHelper.UI
                 Text = text,
                 FontSize = TypeSubhead,
                 FontWeight = selected ? FontWeights.Medium : FontWeights.Regular,
-                Foreground = selected ? Brushes.White : new SolidColorBrush(Theme.SecondaryLabel),
+                Foreground = selected ? Brushes.White : Theme.MutedBrush,
                 VerticalAlignment = VerticalAlignment.Center,
                 HorizontalAlignment = HorizontalAlignment.Center
             };
@@ -1247,7 +1104,7 @@ namespace OutlookAiHelper.UI
                 Text = text,
                 FontSize = TypeCaption,
                 FontWeight = FontWeights.Regular,
-                Foreground = new SolidColorBrush(Theme.TertiaryLabel),
+                Foreground = Theme.MutedBrush,
                 VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(2, 0, 8, 0)
             };

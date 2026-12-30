@@ -29,7 +29,7 @@ namespace OutlookAiHelper.UI
         {
             base.PrepareContainerForItemOverride(element,item);
             var container=(ListBoxItem)element;
-            container.Content=new Border { Child=Render((MailListRow)item),BorderThickness=new Thickness(0,0,0,1),BorderBrush=new SolidColorBrush(Theme.Separator) };
+            container.Content=new Border { Child=Render((MailListRow)item),BorderThickness=new Thickness(0,0,0,1),BorderBrush=Theme.Hairline };
             System.Windows.Automation.AutomationProperties.SetName(container,((MailListRow)item).Head.Mail.Subject ?? "");
         }
         protected override void ClearContainerForItemOverride(DependencyObject element,object item)
@@ -46,15 +46,23 @@ namespace OutlookAiHelper.UI
         private Point? _touchStart;
         private FrameworkElement AppearanceControl()
         {
-            _appearance=new ComboBox {MinHeight=44,ItemsSource=new[]{"跟隨系統 / System","淺色 / Light","深色 / Dark"},SelectedIndex=_settings.Appearance=="Light"?1:_settings.Appearance=="Dark"?2:0};
-            return SettingsGroup("外觀 / Appearance",SettingsRow("模式 / Mode",_appearance));
+            var en=_settings.Language=="en-US";
+            var cn=_settings.Language=="zh-CN";
+            _appearance=UiKit.Select();
+            _appearance.Height=38;
+            _appearance.ItemsSource=en?new[]{"System","Light","Dark"}:cn?new[]{"跟随系统","浅色","深色"}:new[]{"跟隨系統","淺色","深色"};
+            _appearance.SelectedIndex=_settings.Appearance=="Light"?1:_settings.Appearance=="Dark"?2:0;
+            return SettingsGroup(en?"Appearance":cn?"外观":"外觀",SettingsRow(en?"Mode":"模式",_appearance));
         }
         private void FitDetail(bool open)
         {
             var width=ActualWidth>0?ActualWidth:Width;
-            var single=open && width-(_sidebarOpen?168:0)<780;
+            var available=width-(_sidebarOpen?168:0)-40;
+            var detailWidth=Math.Min(460,Math.Max(340,available*.38));
+            var single=open && available-detailWidth<440;
             _pages.Visibility=single?Visibility.Collapsed:Visibility.Visible;
-            _rightCol.Width=new GridLength(!open||single?0:Math.Min(490,Math.Max(360,width*.35)));
+            _rightCol.Width=new GridLength(!open||single?0:detailWidth);
+            _detailHost.Margin=new Thickness(single?0:8,0,0,0);
             Grid.SetColumn(_detailHost,single?1:2);
             _detailHost.Width=double.NaN;
             _detailHost.HorizontalAlignment=HorizontalAlignment.Stretch;
@@ -103,19 +111,6 @@ namespace OutlookAiHelper.UI
             Theme.SetMode(dark);
             Background=Theme.SurfaceBrush;
             Foreground=Theme.InkBrush;
-            if(Content!=null)Repaint((DependencyObject)Content);
-        }
-        private static void Repaint(DependencyObject node)
-        {
-            var panel=node as Panel;
-            var border=node as Border;
-            var text=node as TextBlock;
-            var control=node as Control;
-            if(panel!=null&&panel.Background!=null&&panel.Background!=Brushes.Transparent)panel.Background=Theme.SurfaceBrush;
-            if(border!=null&&border.Background!=null&&border.Background!=Brushes.Transparent)border.Background=Theme.SurfaceBrush;
-            if(text!=null)text.Foreground=Theme.InkBrush;
-            if(control!=null&&!(control is Button)) {control.Foreground=Theme.InkBrush;control.Background=Theme.SurfaceBrush;}
-            for(int i=0;i<VisualTreeHelper.GetChildrenCount(node);i++)Repaint(VisualTreeHelper.GetChild(node,i));
         }
         private void ShowAssistant()
         {
@@ -131,13 +126,21 @@ namespace OutlookAiHelper.UI
             var sheet=new Window{Owner=this,Title="AI 輔助",Width=Math.Min(580,ActualWidth),Height=Math.Min(625,ActualHeight),WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Theme.SurfaceBrush,Foreground=Theme.InkBrush};
             var host=new DockPanel{Margin=new Thickness(20)};
             var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);host.Children.Add(top);
-            var mode=new ComboBox{ItemsSource=new[]{"摘要","提取重點","辨識待辦","判斷重要性並說明理由","撰寫回覆草稿","翻譯","找出待回覆問題","整理對話串","提取日期與期限","調整草稿語氣","自訂提問"},SelectedIndex=0,Height=44};
-            var input=new TextBox{MinHeight=42,TextWrapping=TextWrapping.Wrap,MaxLength=3000};
+            sheet.FontFamily=Theme.UiFont;sheet.FontSize=14;sheet.MinWidth=380;sheet.MinHeight=400;
+            var subject=UiKit.Subtitle(mail.Subject??string.Empty);
+            subject.Margin=new Thickness(0,0,0,12);subject.MaxHeight=48;top.Children.Add(subject);
+            var mode=UiKit.Select();mode.Height=40;
+            mode.ItemsSource=new[]{"摘要","提取重點","辨識待辦","判斷重要性並說明理由","撰寫回覆草稿","翻譯","找出待回覆問題","整理對話串","提取日期與期限","調整草稿語氣","自訂提問"};mode.SelectedIndex=0;
+            var input=UiKit.Input("");input.Height=60;input.TextWrapping=TextWrapping.Wrap;input.MaxLength=3000;input.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
             var status=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,10),Text="已就緒 · "+endpoint.AbsoluteUri};
             top.Children.Add(mode);top.Children.Add(new TextBlock{Text="補充要求、翻譯語言、原草稿或問題",Margin=new Thickness(0,8,0,4)});top.Children.Add(input);top.Children.Add(status);
             var actions=new WrapPanel();DockPanel.SetDock(actions,Dock.Bottom);host.Children.Add(actions);
-            var result=new TextBox{AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(10)};host.Children.Add(result);
-            var run=new Button{Content="分析",MinWidth=84,Height=44};var cancel=new Button{Content="取消",MinWidth=84,Height=44,IsEnabled=false};var use=new Button{Content="使用結果",MinWidth=144,Height=44,IsEnabled=false};
+            status.Foreground=Theme.MutedBrush;status.MaxHeight=44;
+            var result=new TextBox{Background=Theme.ControlFill,Foreground=Theme.InkBrush,CaretBrush=Theme.InkBrush,BorderThickness=new Thickness(0),AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(12)};host.Children.Add(result);
+            var run=UiKit.Primary("分析",delegate{});var cancel=UiKit.Secondary("取消",delegate{});var use=UiKit.Secondary("使用結果",delegate{});
+            actions.HorizontalAlignment=HorizontalAlignment.Right;actions.Margin=new Thickness(0,12,0,0);
+            foreach(var button in new[]{run,cancel,use}){button.Height=40;button.Margin=new Thickness(4,2,0,2);button.MinWidth=button==use?144:76;}
+            cancel.IsEnabled=use.IsEnabled=false;
             actions.Children.Add(run);actions.Children.Add(cancel);actions.Children.Add(use);
             CancellationTokenSource pending=null;
             cancel.Click+=(s,e)=>{if(pending!=null)pending.Cancel();};
