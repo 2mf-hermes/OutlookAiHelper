@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Net;
 using System.Text;
@@ -71,7 +71,18 @@ namespace OutlookAiHelper.Adapters.Ai
                         if(text.Length+n>json.MaxJsonLength) throw new InvalidDataException();
                         text.Append(chunk,0,n);
                     }
-                    return json.Deserialize<Dictionary<string,object>>(text.ToString());
+                    var body=text.ToString().Trim();
+                    if(body.Length==0)return new Dictionary<string,object>();
+                    object parsed;
+                    try{parsed=json.DeserializeObject(body);}
+                    catch(ArgumentException)
+                    {
+                        if(payload!=null || body.StartsWith("{") || body.StartsWith("[") || body.StartsWith("<"))throw new InvalidDataException();
+                        return new Dictionary<string,object>{{"data",body.Split(new[]{'\r','\n'},StringSplitOptions.RemoveEmptyEntries).Select(line=>line.Trim()).Where(line=>line.Length>0&&line.Length<300).Select(line=>new Dictionary<string,object>{{"id",line}}).Cast<object>().ToArray()}};
+                    }
+                    var map=parsed as Dictionary<string,object>; if(map!=null)return map;
+                    var rows=parsed as System.Collections.IList;
+                    return new Dictionary<string,object>{{"data",(rows==null?new object[]{parsed}:rows.Cast<object>()).ToArray()}};
                 }
             }
         }
@@ -107,6 +118,7 @@ namespace OutlookAiHelper.Adapters.Ai
                     var doc=Call("/models"+next,null,CancellationToken.None);
                     foreach(var row in Rows(doc,Gemini?"models":"data"))
                     {
+                        if(row is string){if(Gemini && ((string)row).StartsWith("models/"))ids.Add(((string)row).Substring(7));else if(!Gemini)ids.Add(((string)row));continue;}
                         var id=Field(row,Gemini?"name":"id") as string;
                         if(string.IsNullOrWhiteSpace(id))continue;
                         var methods=Rows(row,"supportedGenerationMethods");
@@ -118,7 +130,7 @@ namespace OutlookAiHelper.Adapters.Ai
                     if(string.IsNullOrEmpty(cursor))break;
                     next=(Gemini?"?pageToken=":"?after_id=")+Uri.EscapeDataString(cursor);
                 }
-                if(ids.Count==0)Error="ai.models.empty";
+                if(ids.Count==0)Error="ai.models.none";
             }
             catch(WebException ex){Error=ErrorKey(ex);}
             catch(ArgumentException){Error="ai.path";}

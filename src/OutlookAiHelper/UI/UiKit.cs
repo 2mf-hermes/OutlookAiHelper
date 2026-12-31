@@ -1,6 +1,7 @@
-using System;
+﻿using System;
 using System.IO;
 using System.Windows;
+using OutlookAiHelper.Localization;
 using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
@@ -1059,10 +1060,78 @@ namespace OutlookAiHelper.UI
             };
         }
 
-        /// <summary>
-        /// Small tinted capsule that marks a row's state, e.g. 已加入待辦. The caller owns both
-        /// colours so the same shape can carry other states without a second helper.
-        /// </summary>
+        // Elements retained for UI verification.
+        internal sealed class AiSendDialogView
+        {
+            internal Window Window;
+            internal Border Plate;
+            internal TextBlock Notice;
+            internal Button Accept, Cancel;
+            internal bool Confirmed, IsRounded, ContentIsLive = true;
+            internal double Width, MaxHeight;
+            internal string Description, ActionText;
+        }
+
+        /// <summary>A restrained confirmation sheet; the caller supplies already-redacted text.</summary>
+        /// <summary>Single-action notice in the app's own sheet; no stock Windows message box.</summary>
+        public static void Notice(Window owner, string title, string text)
+        {
+            AiSendDialog(owner, true, title, text, null, Strings.T("action.ok"), true);
+        }
+
+        internal static AiSendDialogView AiSendDialog(Window owner, bool dark, string title, string text, string detail, string acceptLabel, bool noticeOnly = false)
+        {
+            var view = new AiSendDialogView { Width = 444, MaxHeight = 420, IsRounded = true, ContentIsLive = dark,
+                Description = detail ?? text, ActionText = acceptLabel };
+            var dialog = new Window
+            {
+                Title = title, Owner = owner, Width = 444, SizeToContent = SizeToContent.Height, MaxHeight = 420,
+                WindowStyle = WindowStyle.None, AllowsTransparency = true, Background = Brushes.Transparent,
+                WindowStartupLocation = WindowStartupLocation.CenterOwner, ResizeMode = ResizeMode.NoResize,
+                ShowInTaskbar = false, FontFamily = Theme.UiFont, UseLayoutRounding = true, SnapsToDevicePixels = true
+            };
+            var layout = new StackPanel();
+            layout.Children.Add(new TextBlock { Text = title, FontSize = TypeTitle2, FontWeight = FontWeights.SemiBold, Foreground = Theme.InkBrush, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, 8) });
+            var notice = new TextBlock { Text = text, FontSize = TypeBody, Foreground = Theme.MutedBrush, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0, 0, 0, string.IsNullOrEmpty(detail) ? 18 : 12) };
+            layout.Children.Add(notice);
+            if (!string.IsNullOrEmpty(detail))
+            {
+                layout.Children.Add(new Border
+                {
+                    Background = Theme.ControlFill, BorderBrush = SeparatorBrush(), BorderThickness = new Thickness(1), CornerRadius = R(6), Padding = new Thickness(Space2, 9, Space2, 9),
+                    Margin = new Thickness(0, 0, 0, 18),
+                    Child = new ScrollViewer { MaxHeight = 150, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, PanningMode = PanningMode.VerticalOnly, Content = new TextBlock { Text = detail, FontSize = TypeCaption, Foreground = Theme.MutedBrush, TextWrapping = TextWrapping.Wrap } }
+                });
+            }
+            var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right };
+            var cancel = Secondary(Strings.T("action.cancel"), (s, e) => dialog.DialogResult = false);
+            cancel.IsCancel = true; cancel.Margin = new Thickness(0, 0, 8, 0);
+            var accept = Primary(acceptLabel, (s, e) => dialog.DialogResult = true); accept.IsDefault = noticeOnly;
+            if (!noticeOnly) actions.Children.Add(cancel); actions.Children.Add(accept); layout.Children.Add(actions);
+            var plate = new Border { Background = Theme.SurfaceBrush, BorderBrush = SeparatorBrush(), BorderThickness = new Thickness(1), CornerRadius = R(RadiusCard), Padding = new Thickness(Space4, 20, Space4, 20), Child = layout };
+            dialog.Content = plate;
+            dialog.Loaded += (s, e) => { if (noticeOnly) accept.Focus(); else cancel.Focus(); };
+            dialog.KeyDown += (s, e) => { if (e.Key == Key.Escape) { e.Handled = true; dialog.DialogResult = false; } };
+            view.Window = dialog; view.Plate = plate; view.Notice = notice; view.Accept = accept; view.Cancel = cancel;
+            view.Confirmed = dialog.ShowDialog() == true;
+            return view;
+        }
+
+        /// <summary>Low rounded footer; square enough to feel anchored, not a floating capsule.</summary>
+        public static Border FooterStrip(UIElement child)
+        {
+            return new Border
+            {
+                Background = Theme.SurfaceBrush,
+                BorderBrush = SeparatorBrush(),
+                BorderThickness = new Thickness(1),
+                CornerRadius = R(RadiusField),
+                Padding = new Thickness(14, Space1, 14, Space1),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                Child = child
+            };
+        }
+
         public static Border Badge(string text, Brush fill, Brush ink)
         {
             return new Border

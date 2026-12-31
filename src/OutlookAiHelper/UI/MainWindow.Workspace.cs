@@ -112,6 +112,10 @@ namespace OutlookAiHelper.UI
             Background=Theme.SurfaceBrush;
             Foreground=Theme.InkBrush;
         }
+        private void ShowAiSettingsNotice(string message)
+        {
+            UiKit.Notice(this,"AI 輔助",message);
+        }
         private void ShowAssistant()
         {
             if(_selected==null||_selected.Mail==null)return;
@@ -120,9 +124,8 @@ namespace OutlookAiHelper.UI
             var profile=_settings.GetSelectedProvider();
             Uri endpoint;
             if(!_settings.AiEnabled||!ai.IsEnabled||!Uri.TryCreate(profile==null?_settings.AiBaseUrl:profile.BaseUrl,UriKind.Absolute,out endpoint)||endpoint.UserInfo.Length!=0||endpoint.Query.Length!=0||endpoint.Fragment.Length!=0||!(endpoint.Scheme=="https"||(endpoint.Scheme=="http"&&endpoint.IsLoopback))){
-                MessageBox.Show(this,Strings.T(_settings.AiEnabled?"ai.incomplete":"ai.disabled"));return;
+                ShowAiSettingsNotice(Strings.T(_settings.AiEnabled?"ai.incomplete":"ai.disabled"));return;
             }
-            if(!(_reader is OutlookComMailReader)){MessageBox.Show(this,"目前僅支援本機 Outlook 正文。");return;}
             var sheet=new Window{Owner=this,Title="AI 輔助",Width=Math.Min(580,ActualWidth),Height=Math.Min(625,ActualHeight),WindowStartupLocation=WindowStartupLocation.CenterOwner,Background=Theme.SurfaceBrush,Foreground=Theme.InkBrush};
             var host=new DockPanel{Margin=new Thickness(20)};
             var top=new StackPanel();DockPanel.SetDock(top,Dock.Top);host.Children.Add(top);
@@ -133,7 +136,11 @@ namespace OutlookAiHelper.UI
             mode.ItemsSource=new[]{"摘要","提取重點","辨識待辦","判斷重要性並說明理由","撰寫回覆草稿","翻譯","找出待回覆問題","整理對話串","提取日期與期限","調整草稿語氣","自訂提問"};mode.SelectedIndex=0;
             var input=UiKit.Input("");input.Height=60;input.TextWrapping=TextWrapping.Wrap;input.MaxLength=3000;input.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
             var status=new TextBlock{TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,10,0,10),Text="已就緒 · "+endpoint.AbsoluteUri};
+            if(!(_reader is OutlookComMailReader))status.Text="目前僅支援本機 Outlook 正文。";
             top.Children.Add(mode);top.Children.Add(new TextBlock{Text="補充要求、翻譯語言、原草稿或問題",Margin=new Thickness(0,8,0,4)});top.Children.Add(input);top.Children.Add(status);
+            // A missing key or wrong source is local guidance; show it in the sheet, not a popup.
+            var ready=_reader is OutlookComMailReader && _settings.AiEnabled && ai.IsEnabled && Uri.TryCreate(profile==null?_settings.AiBaseUrl:profile.BaseUrl,UriKind.Absolute,out endpoint)&&endpoint.UserInfo.Length==0&&endpoint.Query.Length==0&&endpoint.Fragment.Length==0&&(endpoint.Scheme=="https"||(endpoint.Scheme=="http"&&endpoint.IsLoopback));
+            if(ready)status.Text="已就緒 · "+endpoint.AbsoluteUri;else{status.Text=Strings.T(_settings.AiEnabled?"ai.incomplete":"ai.disabled");}
             var actions=new WrapPanel();DockPanel.SetDock(actions,Dock.Bottom);host.Children.Add(actions);
             status.Foreground=Theme.MutedBrush;status.MaxHeight=44;
             var result=new TextBox{Background=Theme.ControlFill,Foreground=Theme.InkBrush,CaretBrush=Theme.InkBrush,BorderThickness=new Thickness(0),AcceptsReturn=true,TextWrapping=TextWrapping.Wrap,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,Padding=new Thickness(12)};host.Children.Add(result);
@@ -152,7 +159,7 @@ namespace OutlookAiHelper.UI
                 var group=index==7&&!string.IsNullOrEmpty(key)?_items.Select(x=>x.Mail).Where(x=>x.StoreId==mail.StoreId&&MailThreads.KeyOf(x)==key).OrderByDescending(x=>x.ReceivedOn).ToArray():new[]{mail};
                 if(group.Length==0||group.Length>20){status.Text="請選擇含 1 至 20 封郵件的對話。";return;}
                 var consent="傳送主旨、正文（合計最多 24,000 字）及補充要求至：\n"+endpoint.AbsoluteUri+"\n不含附件。正文可能包含引文。\n"+group.Length+" 封：\n"+string.Join("\n",group.Select(x=>x.ReceivedOn.ToString("g")+"  "+x.Subject));
-                if(MessageBox.Show(sheet,consent,"確認送出",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                if(!UiKit.AiSendDialog(sheet,_settings.Appearance=="Dark","確認送出","寄件主旨、正文與補充要求將傳送給設定的 AI 服務。結果僅供參考，回覆草稿仍需自行確認寄出。",consent,"了解並繼續").Confirmed)return;
                 var cts=pending=new CancellationTokenSource();var token=cts.Token;
                 mode.IsEnabled=input.IsEnabled=run.IsEnabled=use.IsEnabled=false;cancel.IsEnabled=true;result.Clear();status.Text="讀取郵件…";
                 try{
@@ -174,7 +181,7 @@ namespace OutlookAiHelper.UI
                 if(mode.SelectedIndex==2){sheet.Close();OpenTodoComposer(value,mail);return;}
                 try{
                     if(mode.SelectedIndex!=4&&mode.SelectedIndex!=9){Clipboard.SetText(value);return;}
-                    if(MessageBox.Show(sheet,"開啟 Outlook 回覆編輯器？請自行確認收件者和內容後寄出。","回覆草稿",MessageBoxButton.YesNo,MessageBoxImage.Question,MessageBoxResult.No)!=MessageBoxResult.Yes)return;
+                    if(!UiKit.AiSendDialog(sheet,_settings.Appearance=="Dark","開啟回覆草稿","草稿會在 Outlook 編輯器開啟，尚未寄出。請自行確認收件者與內容。",null,"開啟編輯器").Confirmed)return;
                     use.IsEnabled=false;await Task.Run(()=>ComSta.Run(()=>OutlookComMailReader.ReadOrDraft(mail,value)));status.Text="已開啟草稿，尚未寄出。";
                 }catch(Exception){status.Text="操作失敗，請手動複製文字。";}finally{use.IsEnabled=true;}
             };

@@ -813,10 +813,12 @@ namespace OutlookAiHelper.UI
             host.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
             Grid.SetRow(scroll, 0);
             Grid.SetRow(_listSearchEmpty, 0);
-            Grid.SetRow(_listSummary, 1);
+            var summary = UiKit.FooterStrip(_listSummary);
+            summary.Margin = new Thickness(0, 6, 0, 0);
+            Grid.SetRow(summary, 1);
             host.Children.Add(scroll);
             host.Children.Add(_listSearchEmpty);
-            host.Children.Add(_listSummary);
+            host.Children.Add(summary);
             return host;
         }
 
@@ -3193,7 +3195,7 @@ namespace OutlookAiHelper.UI
                 if(id!=_modelRevision || !IsAiEditorOpen())return;
                 if(models.Count==0)
                 {
-                    var reason=cap.Error=="ai.path"?AiLabel("請檢查 API 網址與格式。","请检查 API 地址与格式。","Check API URL and format."):cap.Error=="ai.request"?"HTTP 400":Strings.T(cap.Error??"ai.models.failed");
+                    var reason=cap.Error=="ai.path"?AiLabel("請檢查 API 網址與格式。","请检查 API 地址与格式。","Check API URL and format."):cap.Error=="ai.request"?AiLabel("API 要求格式不符。","API 请求格式不符。","The API rejected the request format."):cap.Error=="ai.models.none"?AiLabel("沒有列出模型，請確認 API 格式，或直接輸入模型 ID。","没有列出模型，请确认 API 格式，或直接输入模型 ID。","No models are listed; check the API format or type a model ID."):Strings.T(cap.Error??"ai.models.failed");
                     _aiModelHint.Text=reason+" "+ManualHint();return;
                 }
                 var current=_modelId.Text.Trim();

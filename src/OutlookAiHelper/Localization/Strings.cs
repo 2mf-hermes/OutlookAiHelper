@@ -1,4 +1,4 @@
-using System;
+﻿using System;
 using System.Collections.Generic;
 
 namespace OutlookAiHelper.Localization
@@ -58,6 +58,7 @@ namespace OutlookAiHelper.Localization
             { "scope.days", "天數" },
             { "action.scan", "開始掃描" },
             { "action.cancel", "取消" },
+            { "action.ok", "好" },
             { "action.retry", "重試" },
             { "action.addTodo", "加入待辦" },
             { "action.openInOutlook", "在 Outlook 開啟" },
@@ -189,6 +190,7 @@ namespace OutlookAiHelper.Localization
             { "ai.loadModels", "載入模型" },
             { "ai.models", "模型" },
             { "ai.models.empty", "未取得可用模型，請確認 API 格式與帳號權限。" },
+            { "ai.models.none", "服務未提供可用模型清單；你仍可手動輸入模型 ID。" },
             { "ai.auth", "請檢查 API 金鑰與存取權限。" },
             { "ai.rate", "請求過多或額度不足，請稍後重試。" },
             { "ai.path", "請確認 API 網址與協定。" },
@@ -359,6 +361,7 @@ namespace OutlookAiHelper.Localization
             { "scope.days", "天数" },
             { "action.scan", "开始扫描" },
             { "action.cancel", "取消" },
+            { "action.ok", "好" },
             { "action.retry", "重试" },
             { "action.addTodo", "加入待办" },
             { "action.openInOutlook", "在 Outlook 打开" },
@@ -490,6 +493,7 @@ namespace OutlookAiHelper.Localization
             { "ai.loadModels", "加载模型" },
             { "ai.models", "模型" },
             { "ai.models.empty", "没有可用模型，请确认 API 格式与账号权限。" },
+            { "ai.models.none", "服务未提供可用模型清单；你仍可手动输入模型 ID。" },
             { "ai.auth", "请检查 API 密钥与权限。" },
             { "ai.rate", "请求过多或额度不足，请稍后重试。" },
             { "ai.path", "请确认 API 地址与协议。" },
@@ -660,6 +664,7 @@ namespace OutlookAiHelper.Localization
             { "scope.days", "Days" },
             { "action.scan", "Scan" },
             { "action.cancel", "Cancel" },
+            { "action.ok", "OK" },
             { "action.retry", "Retry" },
             { "action.addTodo", "Add follow-up" },
             { "action.openInOutlook", "Open in Outlook" },
@@ -791,6 +796,7 @@ namespace OutlookAiHelper.Localization
             { "ai.loadModels", "Load models" },
             { "ai.models", "Model" },
             { "ai.models.empty", "No usable models. Check API format and permissions." },
+            { "ai.models.none", "The service returned no models. You can still enter a model ID manually." },
             { "ai.auth", "Check your API key and permissions." },
             { "ai.rate", "Rate or quota limit reached. Try again later." },
             { "ai.path", "Check the API URL and protocol." },
